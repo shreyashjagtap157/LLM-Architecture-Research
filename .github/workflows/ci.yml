@@ -1,0 +1,49 @@
+name: CI
+
+# Runs the project's existing test suites on every push and pull request so the
+# 44 v9 package tests and the 29 v11 prototype tests keep working as the
+# repository evolves. Training experiments run through separate
+# workflow_dispatch workflows; this file is correctness CI only.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  v9-package-tests:
+    name: v9 character pilot package tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r experiments/v9_character_pilot/requirements.txt
+          pip install pytest
+      - name: Run v9 package test suite
+        run: python -m pytest -q experiments/v9_character_pilot
+
+  v11-prototype-tests:
+    name: v11 prototype tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install CPU-only torch and pytest
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch==2.10.0 numpy==2.3.5 --index-url https://download.pytorch.org/whl/cpu
+          pip install pytest
+      - name: Run v11 prototype tests
+        run: python -m pytest -q experiments/v11_prototypes
