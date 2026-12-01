@@ -1,0 +1,18 @@
+{
+  "name": "gate1-baseline-char-transformer",
+  "text_path": "experiments/v9_character_pilot/tinyshakespeare_30k.txt",
+  "block_size": 128,
+  "n_layer": 3,
+  "n_head": 4,
+  "d_model": 192,
+  "dropout": 0.0,
+  "batch_size": 8,
+  "max_steps": 120,
+  "log_every": 10,
+  "eval_batches": 10,
+  "lr": 0.003,
+  "weight_decay": 0.01,
+  "grad_clip": 1.0,
+  "val_fraction": 0.1,
+  "test_fraction": 0.1
+}
