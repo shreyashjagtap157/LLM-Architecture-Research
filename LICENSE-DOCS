@@ -1,0 +1,23 @@
+Licence for documentation in this repository (CC BY 4.0)
+
+Applies to: all Markdown documents and research specifications authored in this
+repository (docs/, history/ documents, root-level *.md), excluding third-party
+material listed in NOTICE.md.
+
+Copyright (c) 2026 Shreyash Satish Jagtap
+
+This work is licensed under the Creative Commons Attribution 4.0 International
+License.
+
+You are free to share and adapt the material for any purpose, provided you give
+appropriate credit, provide a link to the licence, and indicate if changes were
+made. Full legal code:
+https://creativecommons.org/licenses/by/4.0/legalcode
+
+Human-readable summary:
+https://creativecommons.org/licenses/by/4.0/
+
+Exclusions: user-supplied inputs under inputs/, third-party archives under
+history/, bundled dataset excerpts, and any third-party research references
+remain under their own terms as recorded in NOTICE.md. Code is licensed
+separately under LICENSE-CODE (MIT).
