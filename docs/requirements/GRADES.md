@@ -1,0 +1,83 @@
+# Grade requirements — space, military, enterprise
+
+Status: **PROPOSED**. No requirement below is met yet. Nothing in this file is
+permission to describe the project as space-grade, military-grade or
+enterprise-grade; it is a list of tests that would have to pass first.
+
+## How to read this
+
+Each row is a requirement ID, the property, the test that would earn it, and a
+status.
+
+- `PENDING` — the test does not exist yet.
+- `TESTED` — the test exists and passes on the current commit. The only status
+  that permits a claim.
+- `GAP` — known unmet, with the reason recorded.
+- `OUT_OF_SCOPE` — needs hardware, a certification body or legal review. The
+  dependency is documented; the property is not claimed.
+
+Claim policy, from `CONTRIBUTING.md` anti-goal 3: a grade may never be claimed
+without its test suite passing on the current commit; until then it is a
+`[PROPOSED]` tag. The correct sentence is "meets SP-1..SP-7 on commit X", never
+"space-grade".
+
+## The boundary this repository can and cannot cross
+
+**Software-attestable here:** determinism, offline operation, crash recovery,
+integrity checking, provenance, supply chain, measured latency/memory, threat
+modelled behaviour, licence conformance.
+
+**Requires something we do not have:** radiation-hardened silicon and beam time;
+MIL-STD-810/461 environmental qualification; DO-178C, DO-254 or ECSS software
+assurance audits; ITAR/EAR export classification; third-party security
+certification such as Common Criteria; production incident history.
+
+## Space
+
+| ID | Requirement | Test that earns it | Status |
+|---|---|---|---|
+| SP-1 | No outbound network I/O during training or inference; the artifact set is self-contained | in-process socket guard raises on any connect attempt; a step that runs the harness with networking denied | PENDING |
+| SP-2 | Training is reproducible for a fixed seed, config and machine | Gate 1: two independent processes, same seed, identical loss curve (max abs diff <= 5e-6); a different seed must diverge | PENDING (Gate 1) |
+| SP-3 | Inference is reproducible: fixed weights and prompt give identical token ids and logits hash | greedy decode twice; compare bytes and sha256 of the logits buffer | PENDING |
+| SP-4 | Checkpoint/resume survives a hard kill at an arbitrary step, losing at most one checkpoint interval and rejoining the curve | SIGKILL mid-run, resume, compare against an uninterrupted run within tolerance | PENDING (Gate 4) |
+| SP-5 | Corrupt or truncated weights are detected and refused, never silently used | loader verifies payload sha256; a bit-flip must raise, and fall back to the last verified checkpoint when one exists | PENDING |
+| SP-6 | Resource envelope is measured, not assumed: peak RSS and per-token p50/p95 latency on a named runner | benchmark job writes `docs/PERFORMANCE.md`; no target is claimed before it is measured | PENDING |
+| SP-7 | Software-level fault containment: NaN/Inf guards abort instead of propagating; optional redundant forward-pass agreement check | tests inject NaN weights and assert a typed error; dual-pass mismatch test | PENDING |
+| SP-8 | Radiation tolerance of the hardware itself | none | OUT_OF_SCOPE (needs beam time and rad-hard parts) |
+
+## Military
+
+| ID | Requirement | Test that earns it | Status |
+|---|---|---|---|
+| ML-1 | A threat model exists and every threat has a test or a documented, accepted residual risk | `docs/security/THREAT-MODEL.md` plus an adversarial suite with recorded per-class pass rates | PENDING |
+| ML-2 | The provenance chain is machine-checkable: registry row, artifacts, commit SHA, CI run URL | verifier walks every row and fails on a missing artifact or an unreachable run | PENDING |
+| ML-3 | The ledger is tamper-evident: each row carries `prev_sha256` over the previous line | recompute the chain; a mutated byte must break it | PENDING (additive field; the ledger stays append-only) |
+| ML-4 | Supply chain: pinned versions, generated SBOM, licence allowlist enforced in CI | lockfile diff check, SBOM artifact, allowlist test | PENDING |
+| ML-5 | Deny-by-default capability surface for any tool-using mode: no shell, no network, path allowlist | capability test enumerates available actions and asserts the allowlist | PENDING (no tool-use mode exists yet) |
+| ML-6 | Prompt-injection and data-poisoning defences are measured, not asserted | injection corpus with per-class pass rates; per-corpus duplicate and near-duplicate rate plus canary checks | PENDING |
+| ML-7 | Export-control and classified-data handling | none | OUT_OF_SCOPE (a legal determination, not code) |
+
+## Enterprise
+
+| ID | Requirement | Test that earns it | Status |
+|---|---|---|---|
+| EN-1 | Licence matrix conformance: code MIT, project docs CC BY 4.0, third-party material excluded and attributed | CI check over file types plus `NOTICE.md` coverage | PENDING |
+| EN-2 | A versioned inference API with a documented, tested contract | schema test on request and response; a breaking change requires a version bump | PENDING |
+| EN-3 | Cost transparency: measured cost per 1M tokens = (runner $/min x measured minutes) for a named model on named hardware | benchmark job emits the calculation with its inputs | PENDING |
+| EN-4 | Observability: structured logs, counters, a health signal | log-format test plus health endpoint test | PENDING |
+| EN-5 | Operability: graceful shutdown on SIGTERM writes a resumable checkpoint | signal test asserting a valid checkpoint after SIGTERM | PENDING |
+| EN-6 | No secrets in the repository or artifacts; scanning stays enabled | CI secret scan plus a test asserting no key-shaped strings in committed files | PENDING |
+| EN-7 | Certifications: SOC 2, ISO 27001, Common Criteria | none | OUT_OF_SCOPE |
+| EN-8 | Service-level commitments to real customers | none | OUT_OF_SCOPE |
+
+## Which gate earns what
+
+- Gate 1 (reproducibility): SP-2.
+- Gate 2 (ablation): ML-1 in part, ML-6 on the dataset side.
+- Gate 3 (scale): SP-6, EN-3.
+- Gate 4 (hardening): SP-1, SP-4, SP-5, SP-7, ML-2 to ML-5, EN-1, EN-4, EN-5, EN-6.
+- Gate 5 (ship): SP-3, EN-2.
+
+Changing a requirement is itself a change: edit this file in its own commit and
+record why in the message. Deleting a requirement to make a claim true is
+forbidden.
