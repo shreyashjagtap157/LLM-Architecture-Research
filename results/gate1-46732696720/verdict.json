@@ -1,0 +1,17 @@
+{
+  "different_seed": true,
+  "failure_mode": "",
+  "gate": "gate1_reproducibility",
+  "max_abs_curve_diff": 0.0,
+  "max_abs_curve_diff_vs_other_seed": 0.43070507049560547,
+  "max_abs_val_diff": 0.0,
+  "min_seed_effect": 0.001,
+  "passed": true,
+  "reproducible": true,
+  "same_config": true,
+  "same_seed": true,
+  "seed_sensitive": true,
+  "tolerance": 5e-06,
+  "weights_sha256": "ceb571f42d00fa99b98f215d34901e6f768baaf10cd78b1662226f8097c88990",
+  "weights_sha256_identical": true
+}
