@@ -1,0 +1,103 @@
+{
+  "config": {
+    "batch_size": 8,
+    "block_size": 128,
+    "d_model": 192,
+    "dropout": 0.0,
+    "eval_batches": 10,
+    "grad_clip": 1.0,
+    "log_every": 10,
+    "lr": 0.003,
+    "max_steps": 120,
+    "n_head": 4,
+    "n_layer": 3,
+    "name": "gate1-baseline-char-transformer",
+    "test_fraction": 0.1,
+    "text_path": "experiments/v9_character_pilot/tinyshakespeare_30k.txt",
+    "val_fraction": 0.1,
+    "weight_decay": 0.01
+  },
+  "config_sha256": "73c88c34c5462879801b3ae41ce63b4f75f6931303089ddb2ad40bfdfef0074f",
+  "curve": [
+    {
+      "step": 1,
+      "train_loss": 4.081490516662598
+    },
+    {
+      "step": 10,
+      "train_loss": 3.180302858352661
+    },
+    {
+      "step": 20,
+      "train_loss": 3.220777750015259
+    },
+    {
+      "step": 30,
+      "train_loss": 3.237504243850708
+    },
+    {
+      "step": 40,
+      "train_loss": 3.1458687782287598
+    },
+    {
+      "step": 50,
+      "train_loss": 3.1541247367858887
+    },
+    {
+      "step": 60,
+      "train_loss": 3.041792631149292
+    },
+    {
+      "step": 70,
+      "train_loss": 2.999366044998169
+    },
+    {
+      "step": 80,
+      "train_loss": 2.959773063659668
+    },
+    {
+      "step": 90,
+      "train_loss": 2.822282314300537
+    },
+    {
+      "step": 100,
+      "train_loss": 2.777292251586914
+    },
+    {
+      "step": 110,
+      "train_loss": 2.7313358783721924
+    },
+    {
+      "step": 120,
+      "train_loss": 2.7429563999176025
+    }
+  ],
+  "dataset": {
+    "bytes_sha256": "3229111e25b798391b379a7707aad6b45cb8cfe8d26e0ec463a2120ec15e18be",
+    "characters_total": 29926,
+    "path": "experiments/v9_character_pilot/tinyshakespeare_30k.txt",
+    "split_method": "positional train/val/test, no shuffle",
+    "test_characters": 2992,
+    "text_sha256": "3229111e25b798391b379a7707aad6b45cb8cfe8d26e0ec463a2120ec15e18be",
+    "train_characters": 23942,
+    "val_characters": 2992,
+    "vocab_sha256": "8e06d7b284c481e4d072efacd1a18a09ec70a36978485008e59d9be78784f409",
+    "vocab_size": 58
+  },
+  "dataset_manifest_sha256": "d78f4901f9bbae458a3ce85b578f555c65c03e4c16815d19a2f05f36e72176c6",
+  "environment": {
+    "git_sha": "c93187d700205986b96c9f6361319167735f66ab",
+    "numpy": "2.3.5",
+    "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+    "python": "3.12.16",
+    "run_url": "https://github.com/shreyashjagtap157/LLM-Architecture-Research/actions/runs/46736587290",
+    "threads": 1,
+    "torch": "2.10.0+cpu"
+  },
+  "experiment": "gate1-baseline-char-transformer",
+  "params": 1370688,
+  "seed": 20261119,
+  "val_loss": 2.6807942390441895,
+  "wall_clock_seconds": 17.276,
+  "weights_sha256": "b174c9f4e51ffbe29d8c52bc415413049d6aaad3d3e00909d0c896175fdf3482"
+}
