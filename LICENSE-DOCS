@@ -1,23 +1,26 @@
-Licence for documentation in this repository (CC BY 4.0)
+Documentation licence: CC BY 4.0
 
-Applies to: all Markdown documents and research specifications authored in this
-repository (docs/, history/ documents, root-level *.md), excluding third-party
-material listed in NOTICE.md.
+The research and architecture documents in this repository (the Markdown and
+text documentation under docs/, history/, experiments/*/ including this
+repository's root-level *.md documents authored for this project) are
+copyright (c) 2026 Shreyash Satish Jagtap and are licensed under the
+Creative Commons Attribution 4.0 International licence (CC BY 4.0).
 
-Copyright (c) 2026 Shreyash Satish Jagtap
+Canonical licence text: https://creativecommons.org/licenses/by/4.0/legalcode
+Summary: https://creativecommons.org/licenses/by/4.0/
 
-This work is licensed under the Creative Commons Attribution 4.0 International
-License.
+You are free to share and adapt the licensed documentation for any purpose,
+provided you give appropriate credit, provide a link to the licence, and
+indicate if changes were made.
 
-You are free to share and adapt the material for any purpose, provided you give
-appropriate credit, provide a link to the licence, and indicate if changes were
-made. Full legal code:
-https://creativecommons.org/licenses/by/4.0/legalcode
+Scope boundaries:
 
-Human-readable summary:
-https://creativecommons.org/licenses/by/4.0/
-
-Exclusions: user-supplied inputs under inputs/, third-party archives under
-history/, bundled dataset excerpts, and any third-party research references
-remain under their own terms as recorded in NOTICE.md. Code is licensed
-separately under LICENSE-CODE (MIT).
+1. This licence covers documentation authored for this project only.
+2. It does NOT cover third-party material quoted, cited, transcribed, or
+   archived inside any document or archive; such material remains under its
+   own licences and terms. A citation is not a licence grant.
+3. It does NOT cover the files under inputs/ (user-supplied source material)
+   or any recovered historical archive content whose internal notices declare
+   other terms.
+4. Code is licensed separately; see LICENSE-CODE (MIT) and NOTICE.md for the
+   complete licence matrix.
