@@ -1,6 +1,6 @@
 # Grade requirements — space, military, enterprise
 
-Status: **PROPOSED**. No requirement below is met yet. Nothing in this file is
+Status: **PROPOSED**, with one requirement earned. Nothing in this file is
 permission to describe the project as space-grade, military-grade or
 enterprise-grade; it is a list of tests that would have to pass first.
 
@@ -37,7 +37,7 @@ certification such as Common Criteria; production incident history.
 | ID | Requirement | Test that earns it | Status |
 |---|---|---|---|
 | SP-1 | No outbound network I/O during training or inference; the artifact set is self-contained | in-process socket guard raises on any connect attempt; a step that runs the harness with networking denied | PENDING |
-| SP-2 | Training is reproducible for a fixed seed, config and machine | Gate 1: two independent processes, same seed, identical loss curve (max abs diff <= 5e-6); a different seed must diverge | PENDING (Gate 1) |
+| SP-2 | Training is reproducible for a fixed seed, config and machine | Gate 1: two independent processes, same seed, identical loss curve (max abs diff <= 5e-6); a different seed must diverge | **TESTED** — commit `32e3f50`, run 46732696720: delta 0.0, weights identical, seed effect 0.4307 |
 | SP-3 | Inference is reproducible: fixed weights and prompt give identical token ids and logits hash | greedy decode twice; compare bytes and sha256 of the logits buffer | PENDING |
 | SP-4 | Checkpoint/resume survives a hard kill at an arbitrary step, losing at most one checkpoint interval and rejoining the curve | SIGKILL mid-run, resume, compare against an uninterrupted run within tolerance | PENDING (Gate 4) |
 | SP-5 | Corrupt or truncated weights are detected and refused, never silently used | loader verifies payload sha256; a bit-flip must raise, and fall back to the last verified checkpoint when one exists | PENDING |
@@ -69,6 +69,12 @@ certification such as Common Criteria; production incident history.
 | EN-6 | No secrets in the repository or artifacts; scanning stays enabled | CI secret scan plus a test asserting no key-shaped strings in committed files | PENDING |
 | EN-7 | Certifications: SOC 2, ISO 27001, Common Criteria | none | OUT_OF_SCOPE |
 | EN-8 | Service-level commitments to real customers | none | OUT_OF_SCOPE |
+
+## Earned so far
+
+| Requirement | Commit | Evidence |
+|---|---|---|
+| SP-2 | `32e3f50` | `docs/gate1/REPORT.md`, registry row `gate1-46732696720` |
 
 ## Which gate earns what
 
