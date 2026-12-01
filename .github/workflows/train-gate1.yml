@@ -1,0 +1,151 @@
+name: Gate 1 reproducibility
+
+# The first gate: a fixed recipe must reproduce its loss curve on a runner
+# before any architecture work begins. Training seeds are concurrent matrix
+# jobs, so three trainings cost one training's wall-clock; the property tests
+# run beside them rather than before them.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "experiments/harness/**"
+      - ".github/workflows/train-gate1.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gate1-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  OMP_NUM_THREADS: "1"
+  MKL_NUM_THREADS: "1"
+  PYTHONHASHSEED: "0"
+
+jobs:
+  property-tests:
+    name: harness property tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install numpy==2.3.5 pytest
+          pip install torch==2.10.0 --index-url https://download.pytorch.org/whl/cpu
+      - name: Run property tests
+        run: python -m pytest -q experiments/harness
+
+  train:
+    name: train ${{ matrix.label }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: seed-a-run-1
+            seed: "20261118"
+          - label: seed-a-run-2
+            seed: "20261118"
+          - label: seed-b
+            seed: "20261119"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install numpy==2.3.5
+          pip install torch==2.10.0 --index-url https://download.pytorch.org/whl/cpu
+      - name: Train
+        run: |
+          python -m experiments.harness.cli train \
+            --config experiments/harness/configs/gate1_repro.json \
+            --seed ${{ matrix.seed }} \
+            --output run.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gate1-${{ github.run_id }}-${{ matrix.label }}
+          path: run.json
+          if-no-files-found: error
+
+  verify:
+    name: verify and record
+    needs: train
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: gate1-${{ github.run_id }}-*
+          path: artifacts
+      - name: Assemble run files
+        run: |
+          set -euo pipefail
+          ID="gate1-${GITHUB_RUN_ID}"
+          mkdir -p "results/$ID"
+          cp "artifacts/gate1-${GITHUB_RUN_ID}-seed-a-run-1/run.json" "results/$ID/run_seed_a_1.json"
+          cp "artifacts/gate1-${GITHUB_RUN_ID}-seed-a-run-2/run.json" "results/$ID/run_seed_a_2.json"
+          cp "artifacts/gate1-${GITHUB_RUN_ID}-seed-b/run.json" "results/$ID/run_seed_b.json"
+          echo "EXPERIMENT_ID=$ID" >> "$GITHUB_ENV"
+      - name: Verify reproducibility
+        run: |
+          python -m experiments.harness.cli verify \
+            --a1 "results/$EXPERIMENT_ID/run_seed_a_1.json" \
+            --a2 "results/$EXPERIMENT_ID/run_seed_a_2.json" \
+            --b "results/$EXPERIMENT_ID/run_seed_b.json" \
+            --out "results/$EXPERIMENT_ID/verdict.json"
+      - name: Append ledger row
+        if: always()
+        run: |
+          python -m experiments.harness.cli record \
+            --experiment-id "$EXPERIMENT_ID" \
+            --verdict "results/$EXPERIMENT_ID/verdict.json" \
+            --a1 "results/$EXPERIMENT_ID/run_seed_a_1.json" \
+            --a2 "results/$EXPERIMENT_ID/run_seed_a_2.json" \
+            --b "results/$EXPERIMENT_ID/run_seed_b.json" \
+            --commit "$GITHUB_SHA" \
+            --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --artifacts "results/$EXPERIMENT_ID/"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gate1-verdict-${{ github.run_id }}
+          path: results/${{ env.EXPERIMENT_ID }}
+      - name: Commit results and ledger
+        if: always()
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "results/$EXPERIMENT_ID" experiments/registry.jsonl
+          if git diff --cached --quiet; then
+            echo "nothing to record"
+            exit 0
+          fi
+          git commit -m "experiment(gate1): record $EXPERIMENT_ID reproducibility run"
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            git pull --rebase --autostash origin main || true
+          done
+          echo "::warning::could not push results; they are in the uploaded artifact"
