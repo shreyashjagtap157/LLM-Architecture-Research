@@ -26,7 +26,9 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r experiments/v9_character_pilot/requirements.txt
-          pip install pytest
+          # test_dataset_pipeline.py imports train_pilot, which needs torch/numpy.
+          pip install numpy==2.3.5 pytest
+          pip install torch==2.10.0 --index-url https://download.pytorch.org/whl/cpu
       - name: Run v9 package test suite
         run: python -m pytest -q experiments/v9_character_pilot
 
