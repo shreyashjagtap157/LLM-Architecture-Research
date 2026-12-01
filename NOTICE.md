@@ -1,6 +1,12 @@
 # Source, data and licensing notice
 
-This repository combines original research documents, generated technical specifications, user-supplied source files, third-party research references, and training-pilot artifacts. **No single repository-wide licence is declared.** Do not assume that the entire repository or every included file is available for unrestricted reuse.
+This repository combines original research documents, generated technical specifications, user-supplied source files, third-party research references, and training-pilot artifacts. Since commit 039d8bee the repository uses a two-part licence matrix instead of a single repository-wide licence; see `LICENSE-CODE` and `LICENSE-DOCS` and the summary below. Do not assume that every included file is available for unrestricted reuse.
+
+## Licence matrix
+
+- **Code** (project-authored Python, YAML schemas, workflows, scripts, including everything under `experiments/` and any future `src/`): MIT, see `LICENSE-CODE`.
+- **Project-authored documentation** (Markdown/text documents under `docs/`, `history/`, `experiments/*/`, and root-level project documents): CC BY 4.0, see `LICENSE-DOCS`.
+- **Excluded from both licences**: `inputs/` (user-supplied source material), third-party material quoted, cited, transcribed, or archived anywhere in the repository, and any historical archive content whose internal notices declare other terms. Such material remains under its own licences and terms; a citation is not a licence grant.
 
 ## User-supplied inputs
 
@@ -19,4 +25,4 @@ The architecture specifications cite external papers, technical reports and code
 
 ## Code
 
-The v9 training scripts and tests are preserved as historical project artifacts. Check their own headers and dependency/source licences before redistribution. No blanket MIT or Apache licence is added to this mixed-content repository.
+Project-authored code is now licensed under MIT via `LICENSE-CODE`; this supersedes the earlier statement that no blanket code licence was added. The v9 training scripts and tests remain preserved as historical project artifacts, and their recorded SHA-256 provenance values (for example in `results/pilot_results.json` and the pilot reports) continue to refer to the exact historical file revisions that produced those runs. Before redistributing anything, still check the licence matrix above and the exclusions in `LICENSE-CODE`, `LICENSE-DOCS`, and this notice.
