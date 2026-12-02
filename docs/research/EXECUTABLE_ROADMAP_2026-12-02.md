@@ -1,7 +1,7 @@
 # Executable roadmap — LLM Architecture Laboratory
 
 **Date:** 2026-12-02  
-**Branch:** `main` (HEAD `8141d7b`, milestone 30 just pushed)  
+**Branch:** `main` (HEAD `3bd6b19`, milestones 30-31 just pushed)  
 **Status:** proposed; each milestone is a small, verifiable commit. No milestone trains or evaluates on a corpus while the dataset rights gate is CLOSED.  
 **Constraint:** synthetic/in-memory data only until rights gate opens; no global installs; fast-forward-only `main`; no force-push; commit+push each verified milestone.
 
@@ -45,13 +45,18 @@ Cross-platform CI: `.github/workflows/ci.yml` lab-tests job configured for ubunt
 
 **Commit:** `a900153` `docs(requirements): grade-readiness audit (milestone 30)` — `docs/requirements/GRADES.md` audited: SP-1, SP-2, SP-6, ML-3, EN-6 marked TESTED; SP-8, ML-7, EN-7, EN-8 OUT_OF_SCOPE; remaining PENDING. No grade claimed.
 
+## Milestone 31 — DONE (pushed)
+
+**Commit:** `03a6e5d` `feat(lab/alignment): end-to-end alignment milestone (M-31)` + `3bd6b19` `fix(sha256manifest): add M-31 alignment milestone test entry`.
+
+SFT/DPO/KL-regularized reward training on synthetic in-memory preference pairs across multiple seeds; best-of-N reward-model-free baseline control; multi-seed mean/std/CI95 aggregation; sealed fingerprint; tamper-evident registry row. `lab/alignment/tests/test_alignment_milestone.py` added (21 tests). Synthetic data only; dataset rights gate stays closed.
+
 ## Milestone 31+ — next: extend lifecycle coverage
 
 **Goal:** extend coverage per the full lifecycle, one small milestone at a time.  
 **Rule:** each milestone must (a) use synthetic data only while the gate is CLOSED, (b) add tests, (c) verify reproducibility, (d) commit+push on fast-forward `main`, (e) update the evidence matrix and roadmap. No empty plans, stubs, or TODOs shipped as features.
 
 **Candidate milestones (pick one at a time):**
-- M-31: post-training/alignment milestone validation — `lab/alignment/` (SFT, DPO, KL reward, best-of-N) already has 12 tests; add an end-to-end milestone test tying alignment to a synthetic training run with registry row.
 - M-32: reasoning/test-time compute milestone validation — `lab/models/test_time_compute.py` already has tests; add end-to-end early-exit + self-consistency milestone test.
 - M-33: inference/KV-cache milestone validation — `lab/models/kv_cache.py` already has tests; add end-to-end prefill/decode equivalence milestone test with memory bounds.
 - M-34: safety milestone validation — `lab/security/` already has tests; add adversarial prompt-injection / data-poisoning canary test with per-class pass rates.

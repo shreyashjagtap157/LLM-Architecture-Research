@@ -27,6 +27,7 @@ Rows are additive. Never delete a row to make a claim look stronger; mark it `re
 | E-5 | Milestone 20: compression — INT8 quantized linear layer, KV-cache compression, compression sweep roofline-agnostic | verified | `lab/compression/` (16 tests at milestone 20) | current |
 | E-6 | Milestone 19: retrieval/tools/agents — tool registry, shingle retriever, agent loop | verified | `lab/retrieval/` (13 tests at milestone 19) | current |
 | E-7 | Milestone 18: post-training/alignment — SFT, DPO, KL reward, best-of-N | verified | `lab/alignment/` (12 tests at milestone 18) | current |
+| E-20 | Milestone 31: end-to-end post-training/alignment milestone — SFT/DPO/KL-regularized reward training on synthetic in-memory preference pairs across seeds; best-of-N baseline control; multi-seed mean/std/CI95 aggregation; sealed fingerprint; tamper-evident registry row | verified | commit `03a6e5d` + `3bd6b19`; `lab/alignment/tests/test_alignment_milestone.py` (21 tests); full suite 218 passed on `main` | current |
 | E-8 | Milestone 17: distributed training — data-parallel all-reduce simulation | verified | `lab/distributed/` (8 tests at milestone 17) | current |
 | E-9 | Milestone 16: cross-platform CI — `.github/workflows/ci.yml` lab-tests job on ubuntu+windows | verified | `.github/workflows/ci.yml` | current |
 | E-10 | Milestone 15: experiment harness — `lab/experiment.py`, hashed artifacts, registry row, independent replay | verified | `lab/experiment.py`; `lab/tests/test_experiment.py` (4 tests at milestone 15) | current |
