@@ -133,3 +133,22 @@ def test_corpus_fingerprint_is_recorded():
     assert fp["train_characters"] + fp["val_characters"] + fp["test_characters"] == fp[
         "characters_total"
     ]
+
+
+def test_independent_replay_reproduces_record(tmp_path):
+    """Re-running from the recorded config/seed/corpus reproduces the record."""
+    corpus = repeating_pattern_corpus(seed=3, length=800, block="wxyz")
+    config = _tiny_config()
+    record = train_run(
+        config, _build_model(corpus), corpus, seed=5, output=tmp_path / "run.json"
+    )
+
+    # Independent replay: rebuild model/corpus from the same config + seed,
+    # re-train, and compare the run record.
+    replayed = train_run(
+        config, _build_model(corpus), corpus, seed=5, output=tmp_path / "replay.json"
+    )
+    assert replayed["config_sha256"] == record["config_sha256"]
+    assert replayed["weights_sha256"] == record["weights_sha256"]
+    assert replayed["val_loss"] == record["val_loss"]
+    assert replayed["curve"] == record["curve"]

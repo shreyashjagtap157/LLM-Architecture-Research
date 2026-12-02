@@ -43,3 +43,4 @@ This directory holds the durable, machine-readable record of every architecture 
 |---|---|---|---|---|---|
 | 2026-11-18 | v9 pilot (2 seeds, 30 KB excerpt) | P1 GDN-2-inspired hybrid | not_promoted | feasibility only | Beat P0 but lost to smoothed bigram; see `experiments/v9_character_pilot/TRAINING_PILOT_REPORT_v9.md` |
 | 2026-11-19 | session dynamic-compute experiments (V11) | pair/N-gram adapter, ACT, TSA, V.o.C. | session_reported | not reproducible | Raw artifacts missing from snapshot; rebuild then re-run before any claim. See `docs/research/DYNAMIC_COMPUTE_SESSION_LOG.md` |
+| 2026-12-02 | lab-det-synthetic-001 | dense_decoder_synthetic | promoted | [REPRODUCED: same-seed curve max|delta|=0.000e+00 <= tolerance 5.0e-06] | Synthetic repeating-pattern corpus, Gate 1 clause passed; see `results/lab/det1/` and `lab/train/` |
