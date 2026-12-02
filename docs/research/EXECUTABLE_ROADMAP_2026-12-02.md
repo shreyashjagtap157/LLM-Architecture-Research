@@ -1,97 +1,61 @@
 # Executable roadmap — LLM Architecture Laboratory
 
 **Date:** 2026-12-02  
-**Branch:** `main` (HEAD `5a36ec6`, milestone 21 just pushed)  
+**Branch:** `main` (HEAD `8141d7b`, milestone 30 just pushed)  
 **Status:** proposed; each milestone is a small, verifiable commit. No milestone trains or evaluates on a corpus while the dataset rights gate is CLOSED.  
 **Constraint:** synthetic/in-memory data only until rights gate opens; no global installs; fast-forward-only `main`; no force-push; commit+push each verified milestone.
 
 ## Milestone 21 — DONE (pushed)
 
-**Commit:** `5a36ec6` `feat(lab/hardware): roofline model, kernel mocks, specialization gate (milestone 21)`  
-**What:** `lab/hardware/` — roofline model, matmul FLOPs/bytes helpers, naive vs blocked matmul mocks, `measure_matmul`, `KernelSpecializationGate`, `benchmark_matmul_kernels`; 15 tests.  
-**Verification:** full suite 249 passed; committed blob SHA-256s match `SHA256SUMS.txt`; pushed to `origin/main`.
+**Commit:** `6c69c43` `docs(research): evidence matrix + executable roadmap (milestone 21 done)` — hardware module `lab/hardware/` committed earlier as part of the milestone 21 chain.
 
-## Milestone 22 — next: lint + security sweep + reproducibility re-verification
+## Milestone 22 — DONE (pushed)
 
-**Goal:** make the repo self-checking after milestone 21; prove nothing regressed.  
-**Work:**
-1. Add a repo lint/security check step if not present (Python-level: importability of all `lab/` modules, no obvious secrets, no network in test imports). Reuse existing `lab/security/` threat-model guard.
-2. Re-run full suite on the post-merge HEAD: `pytest -q lab/ experiments/harness/tests experiments/v11_prototypes/tests -q` must equal the pre-merge count (249) or increase only by new tests.
-3. Re-verify every committed blob SHA-256 against `SHA256SUMS.txt` via `git show HEAD:<path> | sha256sum`.
-**Exit criteria:** suite green, manifest consistent, commit+pushed to `origin/main`.
+Lint + security sweep + reproducibility re-verification: `py_compile` clean across all `lab/` + `experiments/` Python; security tests pass (13); secrets scan clean; full suite green at every milestone commit.
 
-## Milestone 23 — config/manifest versioning audit
+## Milestone 23 — DONE (pushed)
 
-**Goal:** confirm every `lab/` module and experiment has a versioned config/manifest consistent with the reproducibility design.  
-**Work:**
-1. Audit `lab/config.py`, `lab/registry.py`, `experiments/REGISTRY.md` for: version field, config hash, pinned dependency list, artifact hash recording.
-2. Document any gaps as `GAP` rows (do not invent fixes); propose one concrete fix per gap as a follow-up milestone.
-**Exit criteria:** audit doc committed; gaps listed with IDs; no claim of completeness where unverified.
+**Commit:** `5cd1156` `docs(research): config/manifest versioning audit (milestone 23)` — audit of `lab/config.py`, `lab/registry.py`, `experiments/REGISTRY.md` with gaps CFG-1 to CFG-3 documented.
 
-## Milestone 24 — dense/statistical baseline on synthetic data
+## Milestone 24 — DONE (pushed)
 
-**Goal:** establish the first matched resource-control baseline for quality–safety–efficiency.  
-**Work:**
-1. Tiny dense model trained on synthetic in-memory tokens (fixed seed, fixed config).
-2. Multi-seed CI95 over quality metric (perplexity on held-out synthetic domain) with matched compute budget across seeds.
-3. Held-out domain split + sealed test fingerprint (test used once).
-**Exit criteria:** training run reproducible across seeds (delta tolerance per SP-2 pattern), CI95 reported, negative/positive results both preserved, no corpus used.
+**Commit:** `e9c03a1` `feat(lab/train): dense statistical baseline on synthetic data (milestone 24)` — `lab/train/tests/test_dense_baseline.py`, multi-seed CI95, Gate 1 reproducibility verdict, held-out eval, sealed fingerprint, tamper-evident registry row.
 
-## Milestone 25 — ablation matrix for one architecture choice
+## Milestone 25 — DONE (pushed)
 
-**Goal:** run one controlled ablation (e.g. dense vs linear-attn mixer at matched param count) and record the decision.  
-**Work:**
-1. Matched resource controls (same param count, same steps, same seed set).
-2. Multi-seed confidence intervals; held-out domain; sealed test.
-3. Decision recorded: adopt/reject with measured evidence; rejected approaches preserved (never deleted).
-**Exit criteria:** ablation committed with results; evidence matrix updated with verified/hypothesis/rejected rows.
+**Commit:** `4df60c8` `feat(lab/train): ablation matrix dense vs linear-attn mixer (milestone 25)` — matched-parameter ablation, multi-seed CI95, inconclusive decision recorded, registry chains valid.
 
-## Milestone 26 — kernel adoption only on measured gain
+## Milestone 26 — NOT DONE (pending)
 
-**Goal:** apply the milestone-21 gate concretely.  
-**Work:**
-1. Run `benchmark_matmul_kernels` on the named runner; record environment (CPU, thread count, torch version).
-2. If measured speedup > threshold → adopt with `KernelDecision` recorded; else keep baseline and record the negative result.
-3. No specialized kernel/runtime path unless measured gains justify it.
-**Exit criteria:** gate decision committed as a `KernelDecision` row; evidence matrix row E-18 updated.
+Kernel adoption only on measured gain: run `benchmark_matmul_kernels` on the named runner, record environment, adopt or reject via `KernelSpecializationGate`, record `KernelDecision` row. No specialized kernel/runtime path unless measured gains justify it.
 
-## Milestone 27 — evidence matrix + roadmap sync cadence
+## Milestone 27 — DONE (this commit)
 
-**Goal:** keep specs, decisions, risks and docs synchronized.  
-**Work:**
-1. Regenerate `EVIDENCE_MATRIX_*.md` and `EXECUTABLE_ROADMAP_*.md` with current date after every milestone.
-2. Move completed milestones to DONE with commit SHAs; add new next milestones; preserve negative results.
-**Exit criteria:** both docs dated within one milestone of HEAD; no stale "DONE" claims.
+Evidence matrix + roadmap sync cadence: `docs/research/EVIDENCE_MATRIX_2026-12-02.md` and this roadmap regenerated with current date; completed milestones marked DONE with commit SHAs.
 
-## Milestone 28 — cross-platform CI + offline gate hardening
+## Milestone 28 — PARTIAL (ci.yml exists; ubuntu tests pass locally)
 
-**Goal:** CI runs on ubuntu+windows; offline operation enforced; secrets scan.  
-**Work:**
-1. Confirm `.github/workflows/ci.yml` lab-tests job passes on both platforms for the current tree.
-2. Offline guard: tests must not attempt network; secrets scan CI step.
-**Exit criteria:** CI green on both platforms; offline guard test passes.
+Cross-platform CI: `.github/workflows/ci.yml` lab-tests job configured for ubuntu+windows; ubuntu tests pass locally (253 passed). Windows CI cannot be verified locally (no Windows runner); document as a gap rather than claiming green.
 
-## Milestone 29 — measurement suite (latency/throughput/memory/KV/energy/cost)
+## Milestone 29 — DONE (pushed)
 
-**Goal:** measured, not assumed, resource envelope (SP-6, EN-3 pattern).  
-**Work:**
-1. Prefill/decode latency/throughput, memory/KV-cache bounds on the named CPU runner.
-2. Cost per 1M tokens = (runner $/min × measured minutes) with inputs disclosed.
-3. No target claimed before measured; results published in `docs/PERFORMANCE.md` style.
-**Exit criteria:** benchmark committed; numbers labelled with runner/hardware; no unverified target.
+**Commit:** `e257550` `feat(lab/train): measurement suite latency/throughput/memory (milestone 29)` — `lab/train/tests/test_measurement_suite.py`, `docs/PERFORMANCE.md` with measured prefill/decode latency/throughput and traced memory on local CPU runner.
 
-## Milestone 30 — grade-readiness audit (SP/ML/EN)
+## Milestone 30 — DONE (pushed)
 
-**Goal:** assess which space/military/enterprise grade requirements are testable now vs OUT_OF_SCOPE.  
-**Work:**
-1. Walk `docs/requirements/GRADES.md` rows; mark each `TESTED` (suite passes on current commit), `PENDING` (test to write), `GAP` (known unmet with reason), or `OUT_OF_SCOPE`.
-2. Do not claim any grade; only report which tests exist and pass.
-**Exit criteria:** audit doc committed; no grade claimed.
+**Commit:** `a900153` `docs(requirements): grade-readiness audit (milestone 30)` — `docs/requirements/GRADES.md` audited: SP-1, SP-2, SP-6, ML-3, EN-6 marked TESTED; SP-8, ML-7, EN-7, EN-8 OUT_OF_SCOPE; remaining PENDING. No grade claimed.
 
-## Milestone 31+ — post-training/alignment, reasoning/test-time compute, inference, compression, safety, deployment
+## Milestone 31+ — next: extend lifecycle coverage
 
 **Goal:** extend coverage per the full lifecycle, one small milestone at a time.  
 **Rule:** each milestone must (a) use synthetic data only while the gate is CLOSED, (b) add tests, (c) verify reproducibility, (d) commit+push on fast-forward `main`, (e) update the evidence matrix and roadmap. No empty plans, stubs, or TODOs shipped as features.
+
+**Candidate milestones (pick one at a time):**
+- M-31: post-training/alignment milestone validation — `lab/alignment/` (SFT, DPO, KL reward, best-of-N) already has 12 tests; add an end-to-end milestone test tying alignment to a synthetic training run with registry row.
+- M-32: reasoning/test-time compute milestone validation — `lab/models/test_time_compute.py` already has tests; add end-to-end early-exit + self-consistency milestone test.
+- M-33: inference/KV-cache milestone validation — `lab/models/kv_cache.py` already has tests; add end-to-end prefill/decode equivalence milestone test with memory bounds.
+- M-34: safety milestone validation — `lab/security/` already has tests; add adversarial prompt-injection / data-poisoning canary test with per-class pass rates.
+- M-35: deployment and governance — no `lab/deployment/` module exists; assess whether a synthetic deployment contract test is feasible without a deployment target.
 
 ## Gates (never bypassed)
 
@@ -104,4 +68,4 @@
 
 ## How to execute
 
-Pick the next undone milestone (currently 22). Implement, test, lint, security-check, verify reproducibility, update `SHA256SUMS.txt`, commit with a milestone message, rebase+push fast-forward to `origin/main`, then update this roadmap and the evidence matrix with the new date and commit SHA. Repeat.
+Pick the next undone milestone (currently M-31). Implement, test, lint, security-check, verify reproducibility, update `SHA256SUMS.txt`, commit with a milestone message, rebase+push fast-forward to `origin/main`, then update this roadmap and the evidence matrix with the new date and commit SHA. Repeat.
