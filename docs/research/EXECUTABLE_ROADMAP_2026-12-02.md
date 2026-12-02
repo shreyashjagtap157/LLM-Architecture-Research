@@ -1,7 +1,7 @@
 # Executable roadmap — LLM Architecture Laboratory
 
 **Date:** 2026-12-02  
-**Branch:** `main` (HEAD `f18cf1d`, milestones 30-32 just pushed)  
+**Branch:** `main` (HEAD `258e1f1`, milestones 30-33 just pushed)  
 **Status:** proposed; each milestone is a small, verifiable commit. No milestone trains or evaluates on a corpus while the dataset rights gate is CLOSED.  
 **Constraint:** synthetic/in-memory data only until rights gate opens; no global installs; fast-forward-only `main`; no force-push; commit+push each verified milestone.
 
@@ -45,11 +45,13 @@ Cross-platform CI: `.github/workflows/ci.yml` lab-tests job configured for ubunt
 
 **Commit:** `a900153` `docs(requirements): grade-readiness audit (milestone 30)` — `docs/requirements/GRADES.md` audited: SP-1, SP-2, SP-6, ML-3, EN-6 marked TESTED; SP-8, ML-7, EN-7, EN-8 OUT_OF_SCOPE; remaining PENDING. No grade claimed.
 
-## Milestone 32 — DONE (pushed)
+## Milestone 33 — DONE (pushed)
 
-**Commit:** `72effe1` `feat(lab/models): end-to-end test-time compute milestone (M-32)` + `f18cf1d` `fix(sha256manifest): add M-32 test-time compute milestone test entry`.
+**Commit:** `d659ed9` `feat(lab/models): end-to-end inference/KV-cache milestone (M-33)` + `258e1f1` `fix(sha256manifest): add M-33 inference/KV-cache milestone test entry`.
 
-AdaptiveDepthWrapper per-token early exit vs matched full-depth baseline, SelfConsistency aggregation, determinism, parameter accounting, sealed fingerprint, tamper-evident registry row. `lab/models/tests/test_test_time_compute_milestone.py` added. Synthetic data only; dataset rights gate stays closed.
+Prefill/decode equivalence vs full recomputation, KV-cache memory bounds,
+generate determinism, parameter accounting, sealed fingerprint,
+tamper-evident registry row. `lab/models/tests/test_inference_kvcache_milestone.py` added. Synthetic data only; dataset rights gate stays closed.
 
 ## Milestone 31+ — next: extend lifecycle coverage
 
@@ -57,7 +59,6 @@ AdaptiveDepthWrapper per-token early exit vs matched full-depth baseline, SelfCo
 **Rule:** each milestone must (a) use synthetic data only while the gate is CLOSED, (b) add tests, (c) verify reproducibility, (d) commit+push on fast-forward `main`, (e) update the evidence matrix and roadmap. No empty plans, stubs, or TODOs shipped as features.
 
 **Candidate milestones (pick one at a time):**
-- M-33: inference/KV-cache milestone validation — `lab/models/kv_cache.py` already has tests; add end-to-end prefill/decode equivalence milestone test with memory bounds.
 - M-34: safety milestone validation — `lab/security/` already has tests; add adversarial prompt-injection / data-poisoning canary test with per-class pass rates.
 - M-35: deployment and governance — no `lab/deployment/` module exists; assess whether a synthetic deployment contract test is feasible without a deployment target.
 
