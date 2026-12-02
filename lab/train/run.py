@@ -1,0 +1,183 @@
+"""Deterministic training loop and run record for synthetic corpora.
+
+Trains a lab model on a SyntheticCorpus with every source of randomness pinned,
+emits an immutable run record (config hash, data fingerprint, per-step loss
+curve, validation loss, weights SHA-256, environment) and writes it to disk.
+
+Two runs with the same LabConfig, seed and machine must reproduce within
+tolerance; a different seed must move the curve.  That contract is verified by
+lab/train/verify.py using the same clause as Gate 1.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import os
+import platform
+import random
+import sys
+import time
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+import numpy as np
+import torch
+import torch.nn as nn
+
+from lab.config import LabConfig
+from lab.data.synthetic import SyntheticCorpus
+
+
+def sha256_bytes(payload: bytes) -> str:
+    return hashlib.sha256(payload).hexdigest()
+
+
+def set_determinism(seed: int) -> None:
+    """Pin every source of randomness the trainer can reach."""
+    os.environ.setdefault("PYTHONHASHSEED", "0")
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    torch.use_deterministic_algorithms(True, warn_only=True)
+    try:
+        torch.set_num_threads(1)
+    except RuntimeError:
+        pass
+
+
+def _batch(
+    ids: torch.Tensor,
+    block_size: int,
+    batch_size: int,
+    generator: torch.Generator,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    max_start = ids.numel() - block_size - 1
+    if max_start < 1:
+        raise ValueError("split is too small for block_size")
+    starts = torch.randint(0, max_start, (batch_size,), generator=generator)
+    x = torch.stack([ids[start : start + block_size] for start in starts.tolist()])
+    y = torch.stack(
+        [ids[start + 1 : start + 1 + block_size] for start in starts.tolist()]
+    )
+    return x, y
+
+
+@torch.no_grad()
+def evaluate(
+    model: nn.Module,
+    ids: torch.Tensor,
+    block_size: int,
+    batch_size: int,
+    batches: int,
+    seed: int,
+) -> float:
+    model.eval()
+    generator = torch.Generator().manual_seed(seed)
+    total = 0.0
+    for _ in range(batches):
+        x, y = _batch(ids, block_size, batch_size, generator)
+        _, loss = model(x, y)
+        total += float(loss.item())
+    model.train()
+    return total / batches
+
+
+def payload_sha256(state: Dict[str, torch.Tensor]) -> str:
+    """Hash weights so two runs can be compared without shipping checkpoints."""
+    digest = hashlib.sha256()
+    for key in sorted(state):
+        tensor = state[key].detach().cpu().contiguous()
+        digest.update(key.encode("utf-8"))
+        digest.update(str(tuple(tensor.shape)).encode("utf-8"))
+        digest.update(tensor.numpy().tobytes())
+    return digest.hexdigest()
+
+
+def run_url() -> str:
+    server = os.environ.get("GITHUB_SERVER_URL")
+    repo = os.environ.get("GITHUB_REPOSITORY")
+    run_id = os.environ.get("GITHUB_RUN_ID")
+    if server and repo and run_id:
+        return f"{server}/{repo}/actions/runs/{run_id}"
+    return ""
+
+
+def train_run(
+    config: LabConfig,
+    model: nn.Module,
+    corpus: SyntheticCorpus,
+    seed: int,
+    output: str | Path,
+    text_path: Optional[str] = None,
+) -> dict:
+    """Train one deterministic run and write its record to ``output``."""
+    started = time.time()
+    set_determinism(seed)
+
+    block_size = int(config.model.get("block_size", 128))
+    batch_size = int(config.training.get("batch_size", 8))
+    max_steps = int(config.training.get("max_steps", 100))
+    lr = float(config.training.get("lr", 3e-3))
+    weight_decay = float(config.training.get("weight_decay", 0.01))
+    grad_clip = float(config.training.get("grad_clip", 1.0))
+    log_every = max(1, int(config.training.get("log_every", 10)))
+    eval_batches = int(config.training.get("eval_batches", 10))
+
+    train_ids = torch.tensor(corpus.encode(corpus.train), dtype=torch.long)
+    val_ids = torch.tensor(corpus.encode(corpus.val), dtype=torch.long)
+
+    generator = torch.Generator().manual_seed(seed)
+    optimizer = torch.optim.AdamW(
+        model.parameters(), lr=lr, weight_decay=weight_decay
+    )
+    curve: list[Dict[str, float]] = []
+    model.train()
+    for step in range(1, max_steps + 1):
+        x, y = _batch(train_ids, block_size, batch_size, generator)
+        _, loss = model(x, y)
+        optimizer.zero_grad(set_to_none=True)
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
+        optimizer.step()
+        if step == 1 or step % log_every == 0:
+            curve.append({"step": step, "train_loss": float(loss.item())})
+
+    val_loss = evaluate(
+        model, val_ids, block_size, batch_size, eval_batches, seed
+    )
+
+    record: Dict[str, Any] = {
+        "experiment": config.name,
+        "seed": int(seed),
+        "config": config.to_dict(),
+        "config_sha256": config.sha256(),
+        "dataset": corpus.fingerprint,
+        "dataset_manifest_sha256": sha256_bytes(
+            json.dumps(corpus.fingerprint, sort_keys=True, separators=(",", ":")).encode(
+                "utf-8"
+            )
+        ),
+        "params": model.num_params(),
+        "active_params": getattr(model, "num_active_params", model.num_params)(),
+        "curve": curve,
+        "val_loss": val_loss,
+        "weights_sha256": payload_sha256(model.state_dict()),
+        "wall_clock_seconds": round(time.time() - started, 3),
+        "environment": {
+            "python": sys.version.split()[0],
+            "torch": torch.__version__,
+            "numpy": np.__version__,
+            "platform": platform.platform(),
+            "threads": torch.get_num_threads(),
+            "git_sha": os.environ.get("GITHUB_SHA", ""),
+            "run_url": run_url(),
+        },
+    }
+    destination = Path(output)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(
+        json.dumps(record, indent=2, sort_keys=True), encoding="utf-8"
+    )
+    return record

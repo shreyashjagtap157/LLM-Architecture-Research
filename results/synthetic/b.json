@@ -1,0 +1,103 @@
+{
+  "config": {
+    "batch_size": 8,
+    "block_size": 128,
+    "d_model": 192,
+    "dropout": 0.0,
+    "eval_batches": 10,
+    "grad_clip": 1.0,
+    "log_every": 10,
+    "lr": 0.003,
+    "max_steps": 120,
+    "n_head": 4,
+    "n_layer": 3,
+    "name": "gate1-baseline-char-transformer",
+    "test_fraction": 0.1,
+    "text_path": "experiments/v9_character_pilot/tinyshakespeare_30k.txt",
+    "val_fraction": 0.1,
+    "weight_decay": 0.01
+  },
+  "config_sha256": "73c88c34c5462879801b3ae41ce63b4f75f6931303089ddb2ad40bfdfef0074f",
+  "curve": [
+    {
+      "step": 1,
+      "train_loss": 3.3913042545318604
+    },
+    {
+      "step": 10,
+      "train_loss": 1.324697494506836
+    },
+    {
+      "step": 20,
+      "train_loss": 1.0648468732833862
+    },
+    {
+      "step": 30,
+      "train_loss": 0.991596519947052
+    },
+    {
+      "step": 40,
+      "train_loss": 0.979022741317749
+    },
+    {
+      "step": 50,
+      "train_loss": 0.9381954073905945
+    },
+    {
+      "step": 60,
+      "train_loss": 0.9237541556358337
+    },
+    {
+      "step": 70,
+      "train_loss": 0.9832983613014221
+    },
+    {
+      "step": 80,
+      "train_loss": 0.9311308264732361
+    },
+    {
+      "step": 90,
+      "train_loss": 0.9442687630653381
+    },
+    {
+      "step": 100,
+      "train_loss": 0.9748717546463013
+    },
+    {
+      "step": 110,
+      "train_loss": 0.9208592176437378
+    },
+    {
+      "step": 120,
+      "train_loss": 0.9471524357795715
+    }
+  ],
+  "dataset": {
+    "bytes_sha256": "143c9749fa09bb1e8262f7d36009bde3f445c88a77e1d91f9aac5555e8ccc74f",
+    "characters_total": 326846,
+    "path": "results/synthetic/corpus.txt",
+    "split_method": "positional train/val/test, no shuffle",
+    "test_characters": 32684,
+    "text_sha256": "a98ce4b4f267c946ab0b7b2063abc8d0e80478d1c1ffc5d5cfb06c7462470684",
+    "train_characters": 261478,
+    "val_characters": 32684,
+    "vocab_sha256": "dc9260e3902064e13a8f4bbe42366fbd1d0fe2b9f3d08c85f7c4e44405717fd6",
+    "vocab_size": 26
+  },
+  "dataset_manifest_sha256": "ce04fcdfba2d667eaff713432c78ee60d8bf20dcfa973d51905038d545435e73",
+  "environment": {
+    "git_sha": "",
+    "numpy": "2.5.5",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.14",
+    "run_url": "",
+    "threads": 1,
+    "torch": "2.15.0+cpu"
+  },
+  "experiment": "gate1-baseline-char-transformer",
+  "params": 1364544,
+  "seed": 20261119,
+  "val_loss": 0.9390178859233856,
+  "wall_clock_seconds": 51.818,
+  "weights_sha256": "8704c7dd3d0e3242f0ad68a96ff3672bc032f5d95faffed5387aa80da6182733"
+}

@@ -1,0 +1,106 @@
+{
+  "active_params": 27392,
+  "config": {
+    "data": {
+      "kind": "repeating_pattern",
+      "length": 4000
+    },
+    "eval": {},
+    "model": {
+      "block_size": 16,
+      "d_model": 32,
+      "family": "dense",
+      "n_head": 2,
+      "n_layer": 2
+    },
+    "name": "lab-det-synthetic",
+    "resources": {},
+    "seed": 0,
+    "tags": [
+      "lab",
+      "determinism",
+      "synthetic"
+    ],
+    "training": {
+      "batch_size": 8,
+      "eval_batches": 4,
+      "grad_clip": 1.0,
+      "log_every": 5,
+      "lr": 0.003,
+      "max_steps": 40,
+      "weight_decay": 0.01
+    },
+    "version": "1.0"
+  },
+  "config_sha256": "1140947475a21cffda3a850ec9804d48c3a44ae2ff2397b2e9e2794d940a9370",
+  "curve": [
+    {
+      "step": 1,
+      "train_loss": 3.922703266143799
+    },
+    {
+      "step": 5,
+      "train_loss": 3.059880495071411
+    },
+    {
+      "step": 10,
+      "train_loss": 2.3374640941619873
+    },
+    {
+      "step": 15,
+      "train_loss": 1.789498209953308
+    },
+    {
+      "step": 20,
+      "train_loss": 1.3461415767669678
+    },
+    {
+      "step": 25,
+      "train_loss": 1.1415393352508545
+    },
+    {
+      "step": 30,
+      "train_loss": 0.7490684390068054
+    },
+    {
+      "step": 35,
+      "train_loss": 0.6430433988571167
+    },
+    {
+      "step": 40,
+      "train_loss": 0.38057801127433777
+    }
+  ],
+  "dataset": {
+    "bytes_sha256": "a4e8f403df90a0e2158afb1919093b6a343865c9b07a3de675ca5b6ec571e57f",
+    "characters_total": 4000,
+    "kind": "repeating_pattern",
+    "params": {
+      "block_len": 4,
+      "length": 4000
+    },
+    "seed": 42,
+    "split_method": "positional train/val/test, no shuffle",
+    "test_characters": 400,
+    "train_characters": 3200,
+    "val_characters": 400,
+    "vocab_sha256": "d307552369ce6725a6c2d706d92660b8b3c6d78730cb1a6e3bc3cb2854743ee7",
+    "vocab_size": 48
+  },
+  "dataset_manifest_sha256": "4a54347674f672973082d2fbb4cc98e6336bfe8ee82f4cfa82fae6bc9bbd8bda",
+  "environment": {
+    "git_sha": "",
+    "numpy": "2.5.5",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.14",
+    "run_url": "",
+    "threads": 1,
+    "torch": "2.15.0+cpu"
+  },
+  "experiment": "lab-det-synthetic",
+  "params": 27392,
+  "seed": 20261118,
+  "val_loss": 0.36994750052690506,
+  "wall_clock_seconds": 0.535,
+  "weights_sha256": "3aee8e3e1067a58f9b5cf039b99f4aa40c4c0ac4bdc250a48166a3b54787e75a"
+}

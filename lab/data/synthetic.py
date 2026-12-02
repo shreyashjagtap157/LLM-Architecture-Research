@@ -38,6 +38,27 @@ class SyntheticCorpus:
     def vocab_size(self) -> int:
         return len(self.vocab)
 
+    def encode(self, text: str) -> list[int]:
+        """Encode text into token ids using this corpus's vocabulary.
+
+        For character-level corpora (repeating_pattern) each character is a
+        token; for whitespace-joined token corpora (random_token, markov) each
+        whitespace-separated token is a token.  Tries character-level first,
+        then falls back to whitespace tokenization so both families encode
+        correctly.
+        """
+        stoi = {token: index for index, token in enumerate(self.vocab)}
+        try:
+            return [stoi[piece] for piece in text]
+        except KeyError:
+            tokens = text.split()
+            try:
+                return [stoi[token] for token in tokens]
+            except KeyError as exc:
+                raise ValueError(
+                    f"piece {exc.args[0]!r} is absent from the vocabulary"
+                ) from exc
+
     @property
     def fingerprint(self) -> Dict[str, object]:
         return {
