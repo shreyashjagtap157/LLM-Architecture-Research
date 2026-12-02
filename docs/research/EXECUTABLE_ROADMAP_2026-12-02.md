@@ -1,7 +1,7 @@
 # Executable roadmap — LLM Architecture Laboratory
 
 **Date:** 2026-12-02  
-**Branch:** `main` (HEAD `3bd6b19`, milestones 30-31 just pushed)  
+**Branch:** `main` (HEAD `f18cf1d`, milestones 30-32 just pushed)  
 **Status:** proposed; each milestone is a small, verifiable commit. No milestone trains or evaluates on a corpus while the dataset rights gate is CLOSED.  
 **Constraint:** synthetic/in-memory data only until rights gate opens; no global installs; fast-forward-only `main`; no force-push; commit+push each verified milestone.
 
@@ -45,11 +45,11 @@ Cross-platform CI: `.github/workflows/ci.yml` lab-tests job configured for ubunt
 
 **Commit:** `a900153` `docs(requirements): grade-readiness audit (milestone 30)` — `docs/requirements/GRADES.md` audited: SP-1, SP-2, SP-6, ML-3, EN-6 marked TESTED; SP-8, ML-7, EN-7, EN-8 OUT_OF_SCOPE; remaining PENDING. No grade claimed.
 
-## Milestone 31 — DONE (pushed)
+## Milestone 32 — DONE (pushed)
 
-**Commit:** `03a6e5d` `feat(lab/alignment): end-to-end alignment milestone (M-31)` + `3bd6b19` `fix(sha256manifest): add M-31 alignment milestone test entry`.
+**Commit:** `72effe1` `feat(lab/models): end-to-end test-time compute milestone (M-32)` + `f18cf1d` `fix(sha256manifest): add M-32 test-time compute milestone test entry`.
 
-SFT/DPO/KL-regularized reward training on synthetic in-memory preference pairs across multiple seeds; best-of-N reward-model-free baseline control; multi-seed mean/std/CI95 aggregation; sealed fingerprint; tamper-evident registry row. `lab/alignment/tests/test_alignment_milestone.py` added (21 tests). Synthetic data only; dataset rights gate stays closed.
+AdaptiveDepthWrapper per-token early exit vs matched full-depth baseline, SelfConsistency aggregation, determinism, parameter accounting, sealed fingerprint, tamper-evident registry row. `lab/models/tests/test_test_time_compute_milestone.py` added. Synthetic data only; dataset rights gate stays closed.
 
 ## Milestone 31+ — next: extend lifecycle coverage
 
@@ -57,7 +57,6 @@ SFT/DPO/KL-regularized reward training on synthetic in-memory preference pairs a
 **Rule:** each milestone must (a) use synthetic data only while the gate is CLOSED, (b) add tests, (c) verify reproducibility, (d) commit+push on fast-forward `main`, (e) update the evidence matrix and roadmap. No empty plans, stubs, or TODOs shipped as features.
 
 **Candidate milestones (pick one at a time):**
-- M-32: reasoning/test-time compute milestone validation — `lab/models/test_time_compute.py` already has tests; add end-to-end early-exit + self-consistency milestone test.
 - M-33: inference/KV-cache milestone validation — `lab/models/kv_cache.py` already has tests; add end-to-end prefill/decode equivalence milestone test with memory bounds.
 - M-34: safety milestone validation — `lab/security/` already has tests; add adversarial prompt-injection / data-poisoning canary test with per-class pass rates.
 - M-35: deployment and governance — no `lab/deployment/` module exists; assess whether a synthetic deployment contract test is feasible without a deployment target.
