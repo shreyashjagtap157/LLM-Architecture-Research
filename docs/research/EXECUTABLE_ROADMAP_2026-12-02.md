@@ -1,7 +1,7 @@
 # Executable roadmap — LLM Architecture Laboratory
 
 **Date:** 2026-12-02  
-**Branch:** `main` (HEAD `f08bda1`, milestones 30-34 just pushed)  
+**Branch:** `main` (HEAD `0259b38`, milestones 30-35 just pushed)  
 **Status:** proposed; each milestone is a small, verifiable commit. No milestone trains or evaluates on a corpus while the dataset rights gate is CLOSED.  
 **Constraint:** synthetic/in-memory data only until rights gate opens; no global installs; fast-forward-only `main`; no force-push; commit+push each verified milestone.
 
@@ -56,13 +56,24 @@ not a production safety defense. `lab/safety/` added (canaries.py + 7 tests).
 Synthetic data only; dataset rights gate stays closed. Supports GRADES.md
 ML-1 and ML-6 (both PENDING).
 
+## Milestone 35 — DONE (pushed)
+
+**Commit:** `d25de5e` `feat(lab/deployment): end-to-end deployment contract milestone (M-35)` + `0259b38` `fix(sha256manifest): add M-35 deployment contract test entries`.
+
+Versioned offline inference API contract (schema version, request/response
+shape, version-mismatch rejection) plus a deterministic local server serving
+synthetic token-id requests with sealed fingerprinting and a tamper-evident
+registry row. `lab/deployment/` added (contract.py, server.py + 14 tests).
+No deployment target; offline, CPU-local, deterministic. Supports GRADES.md
+EN-2 (PENDING).
+
 ## Milestone 31+ — next: extend lifecycle coverage
 
 **Goal:** extend coverage per the full lifecycle, one small milestone at a time.  
 **Rule:** each milestone must (a) use synthetic data only while the gate is CLOSED, (b) add tests, (c) verify reproducibility, (d) commit+push on fast-forward `main`, (e) update the evidence matrix and roadmap. No empty plans, stubs, or TODOs shipped as features.
 
 **Candidate milestones (pick one at a time):**
-- M-35: deployment and governance — no `lab/deployment/` module exists; assess whether a synthetic deployment contract test is feasible without a deployment target.
+- None remaining — all roadmap candidate milestones (M-31 through M-35) are DONE.
 
 ## Gates (never bypassed)
 
