@@ -1,7 +1,7 @@
 # Executable roadmap — LLM Architecture Laboratory
 
 **Date:** 2026-12-02  
-**Branch:** `main` (HEAD `258e1f1`, milestones 30-33 just pushed)  
+**Branch:** `main` (HEAD `f08bda1`, milestones 30-34 just pushed)  
 **Status:** proposed; each milestone is a small, verifiable commit. No milestone trains or evaluates on a corpus while the dataset rights gate is CLOSED.  
 **Constraint:** synthetic/in-memory data only until rights gate opens; no global installs; fast-forward-only `main`; no force-push; commit+push each verified milestone.
 
@@ -45,13 +45,16 @@ Cross-platform CI: `.github/workflows/ci.yml` lab-tests job configured for ubunt
 
 **Commit:** `a900153` `docs(requirements): grade-readiness audit (milestone 30)` — `docs/requirements/GRADES.md` audited: SP-1, SP-2, SP-6, ML-3, EN-6 marked TESTED; SP-8, ML-7, EN-7, EN-8 OUT_OF_SCOPE; remaining PENDING. No grade claimed.
 
-## Milestone 33 — DONE (pushed)
+## Milestone 34 — DONE (pushed)
 
-**Commit:** `d659ed9` `feat(lab/models): end-to-end inference/KV-cache milestone (M-33)` + `258e1f1` `fix(sha256manifest): add M-33 inference/KV-cache milestone test entry`.
+**Commit:** `9a0dc0e` `feat(lab/safety): end-to-end safety milestone (M-34)` + `f08bda1` `fix(sha256manifest): add M-34 safety milestone test entries`.
 
-Prefill/decode equivalence vs full recomputation, KV-cache memory bounds,
-generate determinism, parameter accounting, sealed fingerprint,
-tamper-evident registry row. `lab/models/tests/test_inference_kvcache_milestone.py` added. Synthetic data only; dataset rights gate stays closed.
+Prompt-injection and data-poisoning canary detectors measuring per-class
+true-positive/false-positive pass rates on labeled synthetic canaries;
+sealed fingerprint; tamper-evident registry row. Regression canaries only,
+not a production safety defense. `lab/safety/` added (canaries.py + 7 tests).
+Synthetic data only; dataset rights gate stays closed. Supports GRADES.md
+ML-1 and ML-6 (both PENDING).
 
 ## Milestone 31+ — next: extend lifecycle coverage
 
@@ -59,7 +62,6 @@ tamper-evident registry row. `lab/models/tests/test_inference_kvcache_milestone.
 **Rule:** each milestone must (a) use synthetic data only while the gate is CLOSED, (b) add tests, (c) verify reproducibility, (d) commit+push on fast-forward `main`, (e) update the evidence matrix and roadmap. No empty plans, stubs, or TODOs shipped as features.
 
 **Candidate milestones (pick one at a time):**
-- M-34: safety milestone validation — `lab/security/` already has tests; add adversarial prompt-injection / data-poisoning canary test with per-class pass rates.
 - M-35: deployment and governance — no `lab/deployment/` module exists; assess whether a synthetic deployment contract test is feasible without a deployment target.
 
 ## Gates (never bypassed)
