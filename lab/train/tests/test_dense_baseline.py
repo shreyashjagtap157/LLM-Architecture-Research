@@ -52,6 +52,9 @@ def test_dense_baseline_end_to_end(tmp_path):
     config = _baseline_config(seed=0)
 
     # Two runs with the same seed (reproducibility) + one different seed.
+    # Use a temporary registry so the test stays hermetic and never mutates
+    # the committed experiments/registry.jsonl.
+    registry_path = tmp_path / "registry.jsonl"
     result = run_experiment(
         config,
         corpus=corpus,
@@ -61,6 +64,7 @@ def test_dense_baseline_end_to_end(tmp_path):
         controls=["dense_p0_reference"],
         gate="lab_dense_baseline",
         experiment_id="lab-dense-baseline-synthetic-001",
+        registry_path=str(registry_path),
     )
 
     # -- reproducibility gate (Gate 1 clause) ----------------------------------
@@ -124,7 +128,7 @@ def test_dense_baseline_end_to_end(tmp_path):
     disk_agg = json.loads((artifacts / "aggregate.json").read_text(encoding="utf-8"))
     assert disk_agg["val_loss"]["mean"] == agg["val_loss"]["mean"]
 
-    # -- persisted registry chain verifies -------------------------------------
-    chain = verify_chain("experiments/registry.jsonl")
+    # -- persisted registry chain verifies (temp registry used by the run) ---
+    chain = verify_chain(str(registry_path))
     assert chain["valid"] is True
     assert chain["rows"] >= 1
