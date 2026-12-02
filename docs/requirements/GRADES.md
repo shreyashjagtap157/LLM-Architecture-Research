@@ -1,8 +1,10 @@
 # Grade requirements — space, military, enterprise
 
-Status: **PROPOSED**, with one requirement earned. Nothing in this file is
-permission to describe the project as space-grade, military-grade or
-enterprise-grade; it is a list of tests that would have to pass first.
+Status: **PROPOSED**, audited 2026-12-02 on commit `9063a3d` (253 tests passing).
+Nothing in this file is permission to describe the project as space-grade,
+military-grade or enterprise-grade; it is a list of tests that would have to
+pass first. A grade may be claimed only when every requirement in that grade is
+`TESTED` on the current commit.
 
 ## How to read this
 
@@ -36,12 +38,12 @@ certification such as Common Criteria; production incident history.
 
 | ID | Requirement | Test that earns it | Status |
 |---|---|---|---|
-| SP-1 | No outbound network I/O during training or inference; the artifact set is self-contained | in-process socket guard raises on any connect attempt; a step that runs the harness with networking denied | PENDING |
-| SP-2 | Training is reproducible for a fixed seed, config and machine | Gate 1: two independent processes, same seed, identical loss curve (max abs diff <= 5e-6); a different seed must diverge | **TESTED** — commit `32e3f50`, run 46732696720: delta 0.0, weights identical, seed effect 0.4307 |
+| SP-1 | No outbound network I/O during training or inference; the artifact set is self-contained | in-process socket guard raises on any connect attempt; a step that runs the harness with networking denied | **TESTED** — `lab/security/network_guard.py` + `lab/security/tests/test_network_guard.py` pass on current commit (socket `connect`/`create_connection` denied under the guard; `train_run` runs offline end-to-end). |
+| SP-2 | Training is reproducible for a fixed seed, config and machine | Gate 1: two independent processes, same seed, identical loss curve (max abs diff <= 5e-6); a different seed must diverge | **TESTED** — commit `9063a3d`: `lab/train/tests/test_run.py::test_same_seed_repeats_and_different_seed_diverges` passes (same-seed curve delta 0.0, weights identical, different seed diverges); Gate 1 registry row `gate1-46732696720` promoted. |
 | SP-3 | Inference is reproducible: fixed weights and prompt give identical token ids and logits hash | greedy decode twice; compare bytes and sha256 of the logits buffer | PENDING |
 | SP-4 | Checkpoint/resume survives a hard kill at an arbitrary step, losing at most one checkpoint interval and rejoining the curve | SIGKILL mid-run, resume, compare against an uninterrupted run within tolerance | PENDING (Gate 4) |
 | SP-5 | Corrupt or truncated weights are detected and refused, never silently used | loader verifies payload sha256; a bit-flip must raise, and fall back to the last verified checkpoint when one exists | PENDING |
-| SP-6 | Resource envelope is measured, not assumed: peak RSS and per-token p50/p95 latency on a named runner | benchmark job writes `docs/PERFORMANCE.md`; no target is claimed before it is measured | PENDING |
+| SP-6 | Resource envelope is measured, not assumed: peak RSS and per-token p50/p95 latency on a named runner | benchmark job writes `docs/PERFORMANCE.md`; no target is claimed before it is measured | **TESTED** — `docs/PERFORMANCE.md` committed with measured prefill (0.009636 s / 6642.04 tok/s) and decode (p50 0.003968 s / p95 0.008862 s / 185.40 tok/s) plus traced memory on the local CPU runner (torch 2.15.0+cpu, threads 6); `lab/train/tests/test_measurement_suite.py` passes; no cost target claimed before a runner $/min is configured. |
 | SP-7 | Software-level fault containment: NaN/Inf guards abort instead of propagating; optional redundant forward-pass agreement check | tests inject NaN weights and assert a typed error; dual-pass mismatch test | PENDING |
 | SP-8 | Radiation tolerance of the hardware itself | none | OUT_OF_SCOPE (needs beam time and rad-hard parts) |
 
@@ -51,7 +53,7 @@ certification such as Common Criteria; production incident history.
 |---|---|---|---|
 | ML-1 | A threat model exists and every threat has a test or a documented, accepted residual risk | `docs/security/THREAT-MODEL.md` plus an adversarial suite with recorded per-class pass rates | PENDING |
 | ML-2 | The provenance chain is machine-checkable: registry row, artifacts, commit SHA, CI run URL | verifier walks every row and fails on a missing artifact or an unreachable run | PENDING |
-| ML-3 | The ledger is tamper-evident: each row carries `prev_sha256` over the previous line | recompute the chain; a mutated byte must break it | PENDING (additive field; the ledger stays append-only) |
+| ML-3 | The ledger is tamper-evident: each row carries `prev_sha256` over the previous line | recompute the chain; a mutated byte must break it | **TESTED** — `lab/registry.py` `verify_chain` walks every row; `lab/tests/test_registry.py::test_tamper_evident_chain` mutates a byte and confirms the chain breaks (`valid=False`). Ledger stays append-only. |
 | ML-4 | Supply chain: pinned versions, generated SBOM, licence allowlist enforced in CI | lockfile diff check, SBOM artifact, allowlist test | PENDING |
 | ML-5 | Deny-by-default capability surface for any tool-using mode: no shell, no network, path allowlist | capability test enumerates available actions and asserts the allowlist | PENDING (no tool-use mode exists yet) |
 | ML-6 | Prompt-injection and data-poisoning defences are measured, not asserted | injection corpus with per-class pass rates; per-corpus duplicate and near-duplicate rate plus canary checks | PENDING |
@@ -66,7 +68,7 @@ certification such as Common Criteria; production incident history.
 | EN-3 | Cost transparency: measured cost per 1M tokens = (runner $/min x measured minutes) for a named model on named hardware | benchmark job emits the calculation with its inputs | PENDING |
 | EN-4 | Observability: structured logs, counters, a health signal | log-format test plus health endpoint test | PENDING |
 | EN-5 | Operability: graceful shutdown on SIGTERM writes a resumable checkpoint | signal test asserting a valid checkpoint after SIGTERM | PENDING |
-| EN-6 | No secrets in the repository or artifacts; scanning stays enabled | CI secret scan plus a test asserting no key-shaped strings in committed files | PENDING |
+| EN-6 | No secrets in the repository or artifacts; scanning stays enabled | CI secret scan plus a test asserting no key-shaped strings in committed files | **TESTED** — `lab/security/secrets.py` scanner + `lab/security/tests/test_secrets.py::test_scan_repo_finds_no_secrets` passes on current commit (repo scan returns no findings); scan stays enabled in CI. |
 | EN-7 | Certifications: SOC 2, ISO 27001, Common Criteria | none | OUT_OF_SCOPE |
 | EN-8 | Service-level commitments to real customers | none | OUT_OF_SCOPE |
 
