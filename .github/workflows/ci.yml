@@ -92,3 +92,31 @@ jobs:
       - name: Verify lockfile drift
         run: |
           python -m lab.sbom --check-lockfile-drift
+
+  en1-licence-matrix:
+    name: EN-1 licence matrix conformance
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+      - name: Run licence matrix check
+        run: |
+          python -m lab.licence_matrix --check-matrix
+      - name: Run file-type conformance check
+        run: |
+          python -m lab.licence_matrix --check-file-conformance
+      - name: Run NOTICE.md coverage check
+        run: |
+          python -m lab.licence_matrix --check-notice

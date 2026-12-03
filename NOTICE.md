@@ -1,5 +1,7 @@
 # Source, data and licensing notice
 
+SPDX-License-Identifier: CC-BY-4.0
+
 This repository combines original research documents, generated technical specifications, user-supplied source files, third-party research references, and training-pilot artifacts. Since commit 039d8bee the repository uses a two-part licence matrix instead of a single repository-wide licence; see `LICENSE-CODE` and `LICENSE-DOCS` and the summary below. Do not assume that every included file is available for unrestricted reuse.
 
 ## Licence matrix
@@ -26,3 +28,25 @@ The architecture specifications cite external papers, technical reports and code
 ## Code
 
 Project-authored code is now licensed under MIT via `LICENSE-CODE`; this supersedes the earlier statement that no blanket code licence was added. The v9 training scripts and tests remain preserved as historical project artifacts, and their recorded SHA-256 provenance values (for example in `results/pilot_results.json` and the pilot reports) continue to refer to the exact historical file revisions that produced those runs. Before redistributing anything, still check the licence matrix above and the exclusions in `LICENSE-CODE`, `LICENSE-DOCS`, and this notice.
+
+## Third-party packages
+
+The following third-party packages are distributed with this project (as pinned in `requirements.lock.txt`). Each package remains under its own licence; inclusion here is attribution, not a licence grant. Licence conformance for these packages is enforced by the EN-1 licence matrix CI check (see `lab/licence_matrix.py`).
+
+- colorama (BSD License)
+- filelock (BSD License)
+- fsspec (BSD License)
+- iniconfig (MIT)
+- Jinja2 (BSD License)
+- MarkupSafe (BSD License)
+- mpmath (BSD License)
+- networkx (BSD License)
+- numpy (BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0)
+- packaging (BSD License)
+- pluggy (MIT)
+- Pygments (BSD License)
+- pytest (MIT)
+- setuptools (MIT License)
+- sympy (BSD License)
+- torch (Apache-2.0 AND ... WITH LLVM-exception AND ...)
+- typing_extensions (PSF-2.0 / MIT)
