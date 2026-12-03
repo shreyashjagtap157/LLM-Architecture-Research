@@ -81,7 +81,7 @@ certification such as Common Criteria; production incident history.
 | SP-4 | `f02d55a` | `lab/train/resume.py` + `lab/train/tests/test_resume.py` (3 tests pass: rejoins curve, corrupt checkpoint starts fresh, missing checkpoint starts fresh) |
 | SP-5 | `f02d55a` | `lab/train/checkpoint.py` + `lab/train/tests/test_checkpoint.py` (5 tests pass: round-trip, bit-flip raises, fallback, both-corrupt raises, missing manifest) |
 | SP-7 | `f02d55a` | `lab/models/numeric_guard.py` + `lab/models/tests/test_numeric_guard.py` (10 tests pass: finite checks pass, NaN/Inf raise, dual-pass agreement passes) |
-| ML-1 | `d1710d9` | `docs/security/THREAT-MODEL.md` + `lab/security/tests/test_threat_model.py` (9 threat classes covered: 6 tested pass via mitigation tests, 3 documented residual risk; 0 failing) |
+| ML-1 | `ed2a388` | `docs/security/THREAT-MODEL.md` + `lab/security/tests/test_threat_model.py` (9 threat classes covered: 6 tested pass via mitigation tests, 3 documented residual risk; 0 failing) |
 | ML-2 | `ffe7ba9` | `lab/provenance.py` + `lab/tests/test_provenance.py` (6 tests pass: verifies every registry row for artifacts, commit SHA, run_url) |
 | EN-2 | `31334bf` | `lab/deployment/contract.py` + `lab/deployment/server.py` + `lab/deployment/tests/test_deployment_contract.py` (17 tests pass: schema fields, round-trip, deterministic response, version mismatch rejected, version bump rejects old/accepts matching) |
 
