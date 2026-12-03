@@ -1,0 +1,24 @@
+# Supply-chain lockfile — reproducible build manifest for ML-4.
+# Pinned versions verified against the repo-local .venv via importlib.metadata.
+# SHA-256 hashes are NOT verified (no network access / pip unavailable in this
+# environment). To verify hashes, run: pip download <pkg>==<ver> and hash locally.
+#
+# CPU-only environment. No CUDA.
+# Regenerate when dependencies change; update SHA256SUMS.txt accordingly.
+colorama==0.4.6
+filelock==4.2.4
+fsspec==2026.9.0
+iniconfig==2.3.1
+Jinja2==3.1.6
+MarkupSafe==3.0.3
+mpmath==1.3.0
+networkx==3.7
+numpy==2.5.5
+packaging==26.4
+pluggy==1.7.0
+Pygments==2.21.0
+pytest==9.2.0
+setuptools==78.1.0
+sympy==1.14.0
+torch==2.15.0+cpu
+typing_extensions==4.16.0

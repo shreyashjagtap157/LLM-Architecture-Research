@@ -679,17 +679,17 @@ All `lab/` components are source-inspected implementations with associated test 
 | pytest | 9.2.0 | Source-inspected / Execution-verified | Matches `.venv` |
 | `.venv/` | Repo-local virtualenv | Source-inspected | Gitignored |
 | Root `requirements.txt` | Present | Source-inspected / Execution-verified | `torch==2.15.0+cpu`, `numpy==2.5.5`, `pytest==9.2.0`; closes gap CFG-1 |
-| Lockfile | **Missing** | Source-inspected | Supply-chain reproducibility gap (CFG-2/CFG-3 open) |
+| Lockfile | `requirements.lock.txt` present | Source-inspected / Execution-verified | 17 packages pinned, verified via `importlib.metadata`; SHA-256 hashes not independently verified (no network/pip in this environment); entry added to `SHA256SUMS.txt` |
 | `experiments/v9_character_pilot/requirements.txt` | Present | Source-inspected | v9-specific |
 | `experiments/v9_character_pilot/pilot_requirements.txt` | Present | Source-inspected | v9 pilot |
 | `history/packages/LLM_Architecture_v9_Training_Pilot/pilot_requirements.txt` | Present | Artifact-inspected | Archived copy |
 | CI install | `pip install -r requirements.txt --extra-index-url .../cpu` | Source-inspected | ci.yml installs from root requirements.txt (aligned in audit-implementation slices) |
 
-**Gap CFG-1 — closed:** Root `requirements.txt` now present, pinned `torch==2.15.0+cpu`, `numpy==2.5.5`, `pytest==9.2.0`, matching `.venv`. CI install-from-`requirements.txt` step aligned. SHA256SUMS entry status to be confirmed.
+**Gap CFG-1 — closed:** Root `requirements.txt` present, pinned `torch==2.15.0+cpu`, `numpy==2.5.5`, `pytest==9.2.0`; SHA256SUMS entry confirmed (line 34).
 
-**Gap CFG-2/CFG-3 (lockfile):** Still open — no lockfile for full supply-chain reproducibility.
+**Gap CFG-2/CFG-3 — closed:** `requirements.lock.txt` added with all 17 installed packages pinned (verified via `importlib.metadata`); entry added to `SHA256SUMS.txt`; consistency test (`test_lockfile_matches_requirements_txt`) verifies every `requirements.txt` pin appears in the lockfile with the same version. SHA-256 hashes not independently verified (no network/pip available in this environment).
 
-**Recommended next action:** Add lockfile (e.g. `uv.lock` or `pip freeze` output) to close CFG-2/CFG-3; confirm SHA256SUMS entry for `requirements.txt`.
+**Recommended next action:** Verify lockfile hashes when network/pip is available; CI install step already uses `requirements.txt`.
 
 ---
 

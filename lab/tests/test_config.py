@@ -113,3 +113,30 @@ def test_config_rejects_non_string_dependency_keys():
 def test_config_rejects_non_string_dependency_values():
     with pytest.raises(ValueError):
         LabConfig(dependencies={"torch": 2.0})  # type: ignore[dict-item]
+
+
+def test_lockfile_matches_requirements_txt():
+    """Every pinned package in requirements.txt must appear in requirements.lock.txt
+    with the same version, so the lockfile is a superset of the root manifest."""
+    import re
+    from pathlib import Path
+
+    def pinned(path: Path) -> dict[str, str]:
+        result = {}
+        for line in path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            match = re.match(r"^([A-Za-z0-9_.-]+)==([A-Za-z0-9_.+\-]+)$", line)
+            if match:
+                result[match.group(1).lower()] = match.group(2)
+        return result
+
+    root = pinned(Path("requirements.txt"))
+    lock = pinned(Path("requirements.lock.txt"))
+    for name, version in root.items():
+        assert name in lock, f"{name} missing from requirements.lock.txt"
+        assert lock[name] == version, (
+            f"{name} version mismatch: requirements.txt={version}, "
+            f"requirements.lock.txt={lock[name]}"
+        )
