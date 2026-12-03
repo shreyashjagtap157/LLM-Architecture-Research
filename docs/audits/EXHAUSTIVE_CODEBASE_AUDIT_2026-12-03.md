@@ -554,7 +554,7 @@ All `lab/` components are source-inspected implementations with associated test 
 | Military | ML-1 | TESTED | `docs/security/THREAT-MODEL.md` (9 threats T-01..T-09); `lab/security/tests/test_threat_model.py` (9 threat classes: 6 PASS via mitigation tests, 3 documented residual risk; 0 failing) | Execution-verified (commit `ed2a388`) |
 | Military | ML-2 | TESTED | `lab/provenance.py` `verify_provenance`; `lab/tests/test_provenance.py` (6 tests pass: all-good rows valid, missing artifact fails, invalid commit SHA fails, bad run URL fails, empty run URL accepted, empty registry valid) | Execution-verified (commit `ffe7ba9`) |
 | Military | ML-3 | TESTED | `lab/registry.py` `verify_chain`; `test_registry.py::test_tamper_evident_chain` | Source-inspected |
-| Military | ML-4 | PENDING | — | Source-inspected |
+| Military | ML-4 | TESTED | `lab/sbom.py` (`generate_sbom()`, `check_lockfile_drift()`, `main()` CLI); `lab/licence_allowlist.py` (`ALLOWED_LICENCES`, `is_licence_allowed()` with SPDX AND/OR, `check_licence_allowlist()`); `lab/tests/test_sbom.py` (9 tests); `lab/tests/test_licence_allowlist.py` (5 tests); CI `ml4-supply-chain` job | Execution-verified (commit `de244d1`) |
 | Military | ML-5 | PENDING (no tool-use mode) | — | Source-inspected |
 | Military | ML-6 | PENDING | — | Source-inspected |
 | Military | ML-7 | OUT_OF_SCOPE | Legal determination | Source-inspected |
@@ -569,7 +569,7 @@ All `lab/` components are source-inspected implementations with associated test 
 
 **Overall grade status:** PROPOSED (line 3 of GRADES.md). No grade may be claimed until all requirements in a grade are TESTED on the current commit.
 
-**Evidence supporting TESTED statuses:** Twelve requirements TESTED: SP-1, SP-2, SP-3, SP-4, SP-5, SP-6, SP-7, ML-1, ML-2, ML-3, EN-2, EN-6. SP-1, SP-2, SP-6, ML-3 cite source code and test files present in the repo (source-inspected); SP-2 additionally references Gate 1 registry row `gate1-46732696720` (artifact-backed). SP-3, SP-4, SP-5, SP-7, ML-1, ML-2, EN-2 were independently executed during this audit's implementation slices and pass on the current commit (execution-verified). EN-6 secrets scanner test also execution-verified. None of the historical totals were independently re-executed.
+**Evidence supporting TESTED statuses:** Thirteen requirements TESTED: SP-1, SP-2, SP-3, SP-4, SP-5, SP-6, SP-7, ML-1, ML-2, ML-3, ML-4, EN-2, EN-6. SP-1, SP-2, SP-6, ML-3 cite source code and test files present in the repo (source-inspected); SP-2 additionally references Gate 1 registry row `gate1-46732696720` (artifact-backed). SP-3, SP-4, SP-5, SP-7, ML-1, ML-2, EN-2 were independently executed during this audit's implementation slices and pass on the current commit (execution-verified). ML-4 was independently executed via `lab/sbom.py` and `lab/licence_allowlist.py` tests (SBOM shape, licence allowlist, lockfile drift, CLI exit codes). EN-6 secrets scanner test also execution-verified. None of the historical totals were independently re-executed.
 
 ### 7.9 Git state: local vs remote `main`
 
@@ -623,7 +623,7 @@ All `lab/` components are source-inspected implementations with associated test 
 | Lab provenance | `lab/tests/test_provenance.py` | **6 tests — execution-verified** | — | Execution-verified |
 | Lab numeric guard | `lab/models/tests/test_numeric_guard.py` | **10 tests — execution-verified** | — | Execution-verified |
 | Lab threat model | `lab/security/tests/test_threat_model.py` | **9 threat classes — execution-verified** | — | Execution-verified |
-| Lab full suite | `lab/` | **292 passed — execution-verified** | — | Execution-verified |
+| Lab full suite | `lab/` | **308 passed — execution-verified** | — | Execution-verified |
 
 ### 8.2 Full suite totals
 
@@ -632,7 +632,7 @@ All `lab/` components are source-inspected implementations with associated test 
 | 249 | `5a36ec6` | `pytest -q lab/ experiments/harness/tests experiments/v11_prototypes/tests` | EVIDENCE_MATRIX E-3 | Artifact-recorded |
 | 253 | `9063a3d` | Full suite | GRADES.md line 3; EXECUTABLE_ROADMAP line 38 | Artifact-recorded |
 | 256 | `d25de5e` + `0259b38` | Full suite incl. deployment contract | EVIDENCE_MATRIX E-24 | Artifact-recorded |
-| 292 | `bf009cc` (current commit) | `pytest -q lab/` (lab/ only; excludes experiments/harness and experiments/v11_prototypes) | Independent execution, this audit | Execution-verified |
+| 308 | `de244d1` (current commit) | `pytest -q lab/` (lab/ only; excludes experiments/harness and experiments/v11_prototypes) | Independent execution, this audit | Execution-verified |
 
 **Note:** Historical totals (249, 253, 256) remain artifact-recorded at their commits and scopes (not re-executed). **292 passed on `lab/` at `bf009cc` is execution-verified** — independently run with `.venv` Python 3.12.14 / torch 2.15.0+cpu / numpy 2.5.5 / pytest 9.2.0 during this audit.
 
@@ -807,7 +807,7 @@ All `lab/` components are source-inspected implementations with associated test 
 | R-6 | Roadmap M-31 contradiction — milestone status unclear | Source-inspected | Low | Clarify M-31 status |
 | R-7 | `train_pilot.py --help` launches full experiment — data loss risk | Source-inspected | Medium | Documented warning; CLI fix needed |
 | R-8 | Historical Git commit count discrepancy (4 vs 10+) | Source-inspected | Low | Investigate history integrity |
-| R-9 | No grade can be claimed — 12 of 23 requirements TESTED | Source-inspected | Medium | 11 PENDING, 4 OUT_OF_SCOPE; advance SP-3/4/5/7/ML-1/ML-2/EN-2 done; remaining PENDING: ML-4, ML-5, ML-6, EN-1, EN-3, EN-4, EN-5 |
+| R-9 | No grade can be claimed — 13 of 23 requirements TESTED | Source-inspected | Medium | 10 PENDING, 4 OUT_OF_SCOPE; ML-4 done via SBOM/licence-allowlist/lockfile-drift; remaining PENDING: ML-5, ML-6, EN-1, EN-3, EN-4, EN-5 |
 | R-10 | Tiny Shakespeare excerpt rights unresolved — upstream blob declares no licence | Source-inspected | Medium | Pending human rights review |
 
 ---
@@ -848,7 +848,7 @@ All `lab/` components are source-inspected implementations with associated test 
 
 ### Priority 5 — Grade claims
 
-13. **Advance TESTED requirements — progress made.** 12 requirements now TESTED: SP-1, SP-2, SP-3, SP-4, SP-5, SP-6, SP-7, ML-1, ML-2, ML-3, EN-2, EN-6 (SP-3/4/5/7/ML-1/ML-2/EN-2 advanced via execution-verified implementation slices). To claim any grade, all requirements in that grade must be TESTED on the current commit. Current status: PROPOSED only (7 PENDING: ML-4, ML-5, ML-6, EN-1, EN-3, EN-4, EN-5; 4 OUT_OF_SCOPE). Evidence: Execution-verified (GRADES.md Earned table updated).
+13. **Advance TESTED requirements — progress made.** 13 requirements now TESTED: SP-1, SP-2, SP-3, SP-4, SP-5, SP-6, SP-7, ML-1, ML-2, ML-3, ML-4, EN-2, EN-6 (ML-4 advanced via execution-verified SBOM/licence-allowlist/lockfile-drift implementation). To claim any grade, all requirements in that grade must be TESTED on the current commit. Current status: PROPOSED only (6 PENDING: ML-5, ML-6, EN-1, EN-3, EN-4, EN-5; 4 OUT_OF_SCOPE). Evidence: Execution-verified (GRADES.md Earned table updated).
 
 ### Executable roadmap (per project rules)
 
@@ -879,7 +879,7 @@ Each step must: (a) use synthetic data only while gate is CLOSED, (b) add tests,
 
 ## Conclusion
 
-The repository `llm-architecture-research` represents a well-documented but incomplete LLM architecture research program. The v10 architecture specification is comprehensive but unimplemented; the v9 pilot is the only trained implementation with artifact-backed results; v11 prototypes implement only the n-gram adapter subset of v11 proposals, with dynamic-compute source code missing. The dataset rights gate is CLOSED, restricting all training to synthetic data. Local `main` is at `bf009cc`, 9 commits ahead of remote `origin/main` (`f02d55a`); the working tree is clean. Grade status is PROPOSED with 12 of 23 requirements TESTED (7 PENDING, 4 OUT_OF_SCOPE). Findings rest on source inspection and artifact review, PLUS independent execution: `lab/` suite = 292 passed, v11 prototypes = 29 collected and passed, `lab/deployment/tests/` = 17 passed, `lab/security/tests/` threat model = 4 passed, `lab/tests/test_checkpoint.py` + `test_resume.py` = 8 passed, `lab/tests/test_provenance.py` + `test_registry.py` = 13 passed — all run with `.venv` Python 3.12.14 / torch 2.15.0+cpu / numpy 2.5.5 / pytest 9.2.0 during this audit.
+The repository `llm-architecture-research` represents a well-documented but incomplete LLM architecture research program. The v10 architecture specification is comprehensive but unimplemented; the v9 pilot is the only trained implementation with artifact-backed results; v11 prototypes implement only the n-gram adapter subset of v11 proposals, with dynamic-compute source code missing. The dataset rights gate is CLOSED, restricting all training to synthetic data. Local `main` is at `bf009cc`, 9 commits ahead of remote `origin/main` (`f02d55a`); the working tree is clean. Grade status is PROPOSED with 13 of 23 requirements TESTED (6 PENDING, 4 OUT_OF_SCOPE). Findings rest on source inspection and artifact review, PLUS independent execution: `lab/` suite = 308 passed, v11 prototypes = 29 collected and passed, `lab/deployment/tests/` = 17 passed, `lab/security/tests/` threat model = 4 passed, `lab/tests/test_checkpoint.py` + `test_resume.py` = 8 passed, `lab/tests/test_provenance.py` + `test_registry.py` = 13 passed — all run with `.venv` Python 3.12.14 / torch 2.15.0+cpu / numpy 2.5.5 / pytest 9.2.0 during this audit.
 
 ---
 
