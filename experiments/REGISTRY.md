@@ -37,6 +37,18 @@ This directory holds the durable, machine-readable record of every architecture 
 }
 ```
 
+## Versioned modules
+
+Modules that participate in the config/manifest versioning and hashing contract (frozen config, SHA-256 fingerprints, tamper-evident provenance):
+
+| Module | Contract role | Evidence |
+|---|---|---|
+| `lab/config.py` | `LabConfig`: frozen, version-pinned config with canonical JSON and SHA-256 fingerprint; unknown-key rejection | `lab/tests/test_config.py` |
+| `lab/registry.py` | Append-only tamper-evident ledger (`prev_sha256` chain, `verify_chain`, `build_gate_row`) | `lab/tests/test_registry.py` |
+| `lab/experiment.py` | `run_experiment`: N seeded runs → CI95 aggregate → sealed fingerprint → registry row | `lab/tests/test_experiment.py` |
+| `lab/train/run.py` | Deterministic training run record (config hash, dataset fingerprint, weights SHA-256, environment incl. dependencies) | `lab/train/tests/test_run.py` |
+| `lab/eval.py` | `aggregate` (mean/std/CI95), `perplexity`, `held_out_eval`, sealed fingerprint | `lab/tests/test_eval.py` |
+
 ## Ledger
 
 | Date | Experiment | Candidate | Verdict | Evidence tag | Notes |

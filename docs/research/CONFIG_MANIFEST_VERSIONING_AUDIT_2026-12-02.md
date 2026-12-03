@@ -30,8 +30,8 @@
 | GAP ID | Gap | Why it matters | Proposed fix (follow-up milestone) |
 |---|---|---|---|
 | CFG-1 | No top-level pinned dependency manifest (`requirements.txt` / lockfile) recording `torch==2.15.0+cpu`, `numpy==2.5.5`, `pytest==9.2.0` | Supply-chain reproducibility: a fresh repo-local venv cannot be rebuilt to identical versions from the tree alone | Add `requirements.txt` at repo root with pinned versions matching `.venv`; add CI install-from-`requirements.txt` step; add SHA256SUMS entry |
-| CFG-2 | `LabConfig` has no explicit `dependencies` field recording the pinned versions used by a run | A run record doesn't self-document its dependency versions; environment only records `torch.__version__` as a string | Add optional `dependencies: Dict[str, str]` field to `LabConfig` (default `{}`), record in run record `environment`; test it |
-| CFG-3 | No machine-readable list of which `lab/` modules are covered by the versioning/hashing contract | Auditors can't tell from the tree which modules participate | Add a short "versioned modules" table to `experiments/REGISTRY.md` (this audit doc is the interim record) |
+| CFG-2 | `LabConfig` has no explicit `dependencies` field recording the pinned versions used by a run | A run record doesn't self-document its dependency versions; environment only records `torch.__version__` as a string | CLOSED — `dependencies: Dict[str, str]` field added to `LabConfig` (default `{}`), recorded in run record `environment`; tests in `lab/tests/test_config.py` (defaults empty, round-trips, changes hash, rejects non-string keys/values). Run records now include `dependencies` in `environment`. |
+| CFG-3 | No machine-readable list of which `lab/` modules are covered by the versioning/hashing contract | Auditors can't tell from the tree which modules participate | CLOSED — "Versioned modules" table added to `experiments/REGISTRY.md` listing `lab/config.py`, `lab/registry.py`, `lab/experiment.py`, `lab/train/run.py`, `lab/eval.py` with contract roles and test evidence. |
 
 ## Verdict
 

@@ -79,3 +79,37 @@ def test_config_rejects_negative_seed():
 def test_config_rejects_non_string_tags():
     with pytest.raises(ValueError):
         LabConfig(tags=["ok", 1])  # type: ignore[list-item]
+
+
+def test_config_dependencies_default_empty():
+    config = LabConfig(name="x", seed=1)
+    assert config.dependencies == {}
+
+
+def test_config_dependencies_round_trip(tmp_path):
+    config = LabConfig(
+        name="deps",
+        seed=1,
+        dependencies={"torch": "2.15.0+cpu", "numpy": "2.5.5"},
+    )
+    path = tmp_path / "config.json"
+    config.save(path)
+    loaded = LabConfig.load(path)
+    assert loaded.dependencies == {"torch": "2.15.0+cpu", "numpy": "2.5.5"}
+    assert loaded.sha256() == config.sha256()
+
+
+def test_config_dependencies_changes_hash():
+    base = LabConfig(name="x", seed=1)
+    with_deps = LabConfig(name="x", seed=1, dependencies={"torch": "2.15.0+cpu"})
+    assert base.sha256() != with_deps.sha256()
+
+
+def test_config_rejects_non_string_dependency_keys():
+    with pytest.raises(ValueError):
+        LabConfig(dependencies={1: "2.0"})  # type: ignore[dict-item]
+
+
+def test_config_rejects_non_string_dependency_values():
+    with pytest.raises(ValueError):
+        LabConfig(dependencies={"torch": 2.0})  # type: ignore[dict-item]

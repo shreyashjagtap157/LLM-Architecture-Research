@@ -54,6 +54,9 @@ class LabConfig:
         eval: Dictionary describing evaluation targets and thresholds.
         resources: Resource bounds (max steps, max wall-clock seconds, device).
         tags: Free-form string tags for filtering the experiment registry.
+        dependencies: Pinned dependency versions (package -> version) used by
+            this run; recorded in the run record environment for supply-chain
+            traceability. Defaults to an empty mapping.
     """
 
     version: str = _CONFIG_VERSION
@@ -65,6 +68,7 @@ class LabConfig:
     eval: Dict[str, Any] = dataclasses.field(default_factory=dict)
     resources: Dict[str, Any] = dataclasses.field(default_factory=dict)
     tags: List[str] = dataclasses.field(default_factory=list)
+    dependencies: Dict[str, str] = dataclasses.field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if self.version != _CONFIG_VERSION:
@@ -80,6 +84,10 @@ class LabConfig:
         if not isinstance(self.tags, list) or not all(isinstance(t, str) for t in self.tags):
             raise ValueError("tags must be a list of strings")
         object.__setattr__(self, "tags", list(self.tags))
+        if not isinstance(self.dependencies, dict) or not all(
+            isinstance(k, str) and isinstance(v, str) for k, v in self.dependencies.items()
+        ):
+            raise ValueError("dependencies must be a mapping of string to string")
 
     # -- serialization -------------------------------------------------
 

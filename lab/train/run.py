@@ -173,6 +173,7 @@ def train_run(
             "threads": torch.get_num_threads(),
             "git_sha": os.environ.get("GITHUB_SHA", ""),
             "run_url": run_url(),
+            "dependencies": config.dependencies,
         },
     }
     destination = Path(output)
