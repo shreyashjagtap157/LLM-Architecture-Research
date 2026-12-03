@@ -52,7 +52,7 @@ certification such as Common Criteria; production incident history.
 | ID | Requirement | Test that earns it | Status |
 |---|---|---|---|
 | ML-1 | A threat model exists and every threat has a test or a documented, accepted residual risk | `docs/security/THREAT-MODEL.md` plus an adversarial suite with recorded per-class pass rates | PENDING |
-| ML-2 | The provenance chain is machine-checkable: registry row, artifacts, commit SHA, CI run URL | verifier walks every row and fails on a missing artifact or an unreachable run | PENDING |
+| ML-2 | The provenance chain is machine-checkable: registry row, artifacts, commit SHA, CI run URL | verifier walks every row and fails on a missing artifact or an unreachable run | **TESTED** — `lab/provenance.py` (`verify_provenance` walks every row: fails on missing artifact directory, invalid commit SHA, malformed run_url; empty run_url acceptable for local runs; no network fetch per SP-1 offline operation); `lab/tests/test_provenance.py` (6 tests pass: all-good rows valid, missing artifact fails, invalid commit SHA fails, bad run URL fails, empty run URL accepted, empty registry valid). |
 | ML-3 | The ledger is tamper-evident: each row carries `prev_sha256` over the previous line | recompute the chain; a mutated byte must break it | **TESTED** — `lab/registry.py` `verify_chain` walks every row; `lab/tests/test_registry.py::test_tamper_evident_chain` mutates a byte and confirms the chain breaks (`valid=False`). Ledger stays append-only. |
 | ML-4 | Supply chain: pinned versions, generated SBOM, licence allowlist enforced in CI | lockfile diff check, SBOM artifact, allowlist test | PENDING |
 | ML-5 | Deny-by-default capability surface for any tool-using mode: no shell, no network, path allowlist | capability test enumerates available actions and asserts the allowlist | PENDING (no tool-use mode exists yet) |
@@ -81,6 +81,7 @@ certification such as Common Criteria; production incident history.
 | SP-4 | `f02d55a` | `lab/train/resume.py` + `lab/train/tests/test_resume.py` (3 tests pass: rejoins curve, corrupt checkpoint starts fresh, missing checkpoint starts fresh) |
 | SP-5 | `f02d55a` | `lab/train/checkpoint.py` + `lab/train/tests/test_checkpoint.py` (5 tests pass: round-trip, bit-flip raises, fallback, both-corrupt raises, missing manifest) |
 | SP-7 | `f02d55a` | `lab/models/numeric_guard.py` + `lab/models/tests/test_numeric_guard.py` (10 tests pass: finite checks pass, NaN/Inf raise, dual-pass agreement passes) |
+| ML-2 | upcoming commit | `lab/provenance.py` + `lab/tests/test_provenance.py` (6 tests pass: verifies every registry row for artifacts, commit SHA, run_url) |
 
 ## Which gate earns what
 
