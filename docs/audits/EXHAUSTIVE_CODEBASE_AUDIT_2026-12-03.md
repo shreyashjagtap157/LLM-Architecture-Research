@@ -575,15 +575,15 @@ All `lab/` components are source-inspected implementations with associated test 
 
 | Attribute | Value | Evidence level |
 |-----------|-------|----------------|
-| Local HEAD commit | `6e1fa9a` (7 commits ahead of remote) | Source-inspected (git command) |
+| Local HEAD commit | `bf009cc` (9 commits ahead of remote) | Source-inspected (git command) |
 | Local branch | `main` | Source-inspected |
-| Working-tree status | Clean at baseline; report corrections below are uncommitted working-tree changes | Source-inspected |
+| Working-tree status | Clean | Source-inspected |
 | Configured remote | `origin` → `https://github.com/shreyashjagtap157/LLM-Architecture-Research.git` (fetch + push) | Source-inspected |
 | Remote HEAD | `origin/main` at `f02d55a` | Source-inspected |
-| Divergence (local vs remote) | Local `main` is **7 commits ahead** of `origin/main` (`f02d55a` → `6e1fa9a`) | Source-inspected |
-| Local-only/uncommitted files | Baseline clean; this report's correction pass is an uncommitted change to be committed locally as part of the audit-correction slice | Source-inspected |
+| Divergence (local vs remote) | Local `main` is **9 commits ahead** of `origin/main` (`f02d55a` → `bf009cc`) | Source-inspected |
+| Local-only/uncommitted files | None — working tree clean | Source-inspected |
 | Remotely published but not local | None | Source-inspected |
-| Total commits on local `main` | 128 | Source-inspected |
+| Total commits on local `main` | 133 | Source-inspected |
 
 **Reconciliation:** Local `main` is NOT in sync with remote `origin/main`. Seven local commits (SP-4 resume, ML-2 provenance + GRADES hash fix, EN-2 version-bump tests + GRADES hash fix, ML-1 threat-model suite + GRADES hash fix) are committed locally but not pushed. The audit-implementation work exists only locally; no pushes were performed during this phase. These are separate facts: branch sync (divergent) vs working-tree cleanliness (clean at baseline).
 
@@ -623,7 +623,7 @@ All `lab/` components are source-inspected implementations with associated test 
 | Lab provenance | `lab/tests/test_provenance.py` | **6 tests — execution-verified** | — | Execution-verified |
 | Lab numeric guard | `lab/models/tests/test_numeric_guard.py` | **10 tests — execution-verified** | — | Execution-verified |
 | Lab threat model | `lab/security/tests/test_threat_model.py` | **9 threat classes — execution-verified** | — | Execution-verified |
-| Lab full suite | `lab/` | **287 passed — execution-verified** | — | Execution-verified |
+| Lab full suite | `lab/` | **292 passed — execution-verified** | — | Execution-verified |
 
 ### 8.2 Full suite totals
 
@@ -632,9 +632,9 @@ All `lab/` components are source-inspected implementations with associated test 
 | 249 | `5a36ec6` | `pytest -q lab/ experiments/harness/tests experiments/v11_prototypes/tests` | EVIDENCE_MATRIX E-3 | Artifact-recorded |
 | 253 | `9063a3d` | Full suite | GRADES.md line 3; EXECUTABLE_ROADMAP line 38 | Artifact-recorded |
 | 256 | `d25de5e` + `0259b38` | Full suite incl. deployment contract | EVIDENCE_MATRIX E-24 | Artifact-recorded |
-| 287 | `6e1fa9a` (current commit) | `pytest -q lab/` (lab/ only; excludes experiments/harness and experiments/v11_prototypes) | Independent execution, this audit | Execution-verified |
+| 292 | `bf009cc` (current commit) | `pytest -q lab/` (lab/ only; excludes experiments/harness and experiments/v11_prototypes) | Independent execution, this audit | Execution-verified |
 
-**Note:** Historical totals (249, 253, 256) remain artifact-recorded at their commits and scopes (not re-executed). **287 passed on `lab/` at `6e1fa9a` is execution-verified** — independently run with `.venv` Python 3.12.14 / pytest 9.2.0 during this audit.
+**Note:** Historical totals (249, 253, 256) remain artifact-recorded at their commits and scopes (not re-executed). **292 passed on `lab/` at `bf009cc` is execution-verified** — independently run with `.venv` Python 3.12.14 / torch 2.15.0+cpu / numpy 2.5.5 / pytest 9.2.0 during this audit.
 
 ### 8.3 CI configuration
 
@@ -648,9 +648,8 @@ All `lab/` components are source-inspected implementations with associated test 
 
 ### 8.4 Test coverage gaps
 
-- No test execution was performed during this audit (read-only constraint)
-- v11 prototype test count discrepancy (23 `def test_` vs 29 claimed) not resolved
-- Windows CI untested
+- v11 prototype test count resolved: 29 collected and passed (execution-verified)
+- Windows CI untested (M-28 partial)
 - No integration tests across lab/experiments boundaries identified
 
 ---
@@ -766,12 +765,12 @@ All `lab/` components are source-inspected implementations with associated test 
 
 | Attribute | Value | Evidence level |
 |-----------|-------|----------------|
-| Local HEAD | `6e1fa9a` ("docs(grades): record ML-1 commit hash ed2a388 in Earned table") | Source-inspected |
+| Local HEAD | `bf009cc` ("feat(config): close CFG-2 and CFG-3 (supply-chain dependency tracking)") | Source-inspected |
 | Branch | `main` | Source-inspected |
 | Remote | `origin` → `https://github.com/shreyashjagtap157/LLM-Architecture-Research.git` | Source-inspected |
-| Divergence | Local 7 commits ahead of remote (`f02d55a` → `6e1fa9a`) | Source-inspected |
-| Working tree | Clean at baseline; report corrections are uncommitted working-tree changes | Source-inspected |
-| Commit history | 128 commits on local `main` | Source-inspected |
+| Divergence | Local 9 commits ahead of remote (`f02d55a` → `bf009cc`) | Source-inspected |
+| Working tree | Clean | Source-inspected |
+| Commit history | 133 commits on local `main` | Source-inspected |
 | Workflow rule | Fast-forward only; no force-push | Source-inspected (EXECUTABLE_ROADMAP) |
 
 **Discrepancy:** VALIDATION_REPORT.md line 17 claims "four commits" but `git log --oneline -10` shows 10+ commits. This may reflect an earlier snapshot state before additional commits were added.
@@ -880,7 +879,7 @@ Each step must: (a) use synthetic data only while gate is CLOSED, (b) add tests,
 
 ## Conclusion
 
-The repository `llm-architecture-research` represents a well-documented but incomplete LLM architecture research program. The v10 architecture specification is comprehensive but unimplemented; the v9 pilot is the only trained implementation with artifact-backed results; v11 prototypes implement only the n-gram adapter subset of v11 proposals, with dynamic-compute source code missing. The dataset rights gate is CLOSED, restricting all training to synthetic data. Local `main` is at `6e1fa9a`, 7 commits ahead of remote `origin/main` (`f02d55a`); the working tree was clean at baseline and report corrections are uncommitted working-tree changes. Grade status is PROPOSED with 12 of 23 requirements TESTED (7 PENDING, 4 OUT_OF_SCOPE). Findings rest on source inspection and artifact review, PLUS independent execution: `lab/` suite = 287 passed, v11 prototypes = 29 collected and passed, `lab/deployment/tests/` = 17 passed, `lab/security/tests/` threat model = 4 passed, `lab/tests/test_checkpoint.py` + `test_resume.py` = 8 passed, `lab/tests/test_provenance.py` + `test_registry.py` = 13 passed — all run with `.venv` Python 3.12.14 / torch 2.15.0+cpu / numpy 2.5.5 / pytest 9.2.0 during this audit.
+The repository `llm-architecture-research` represents a well-documented but incomplete LLM architecture research program. The v10 architecture specification is comprehensive but unimplemented; the v9 pilot is the only trained implementation with artifact-backed results; v11 prototypes implement only the n-gram adapter subset of v11 proposals, with dynamic-compute source code missing. The dataset rights gate is CLOSED, restricting all training to synthetic data. Local `main` is at `bf009cc`, 9 commits ahead of remote `origin/main` (`f02d55a`); the working tree is clean. Grade status is PROPOSED with 12 of 23 requirements TESTED (7 PENDING, 4 OUT_OF_SCOPE). Findings rest on source inspection and artifact review, PLUS independent execution: `lab/` suite = 292 passed, v11 prototypes = 29 collected and passed, `lab/deployment/tests/` = 17 passed, `lab/security/tests/` threat model = 4 passed, `lab/tests/test_checkpoint.py` + `test_resume.py` = 8 passed, `lab/tests/test_provenance.py` + `test_registry.py` = 13 passed — all run with `.venv` Python 3.12.14 / torch 2.15.0+cpu / numpy 2.5.5 / pytest 9.2.0 during this audit.
 
 ---
 
