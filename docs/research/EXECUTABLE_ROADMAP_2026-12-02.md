@@ -69,11 +69,14 @@ EN-2 (PENDING).
 
 ## Milestone 31+ — next: extend lifecycle coverage
 
+**Status:** M-31 through M-35 are not all DONE. M-31, M-32 and M-33 have no entries, commit SHAs, or descriptions in this roadmap. M-26 is NOT DONE (pending) and M-28 is PARTIAL (Windows CI unverified). The next milestone to execute is M-26 (kernel adoption on measured gain), per line 88.
+
 **Goal:** extend coverage per the full lifecycle, one small milestone at a time.  
 **Rule:** each milestone must (a) use synthetic data only while the gate is CLOSED, (b) add tests, (c) verify reproducibility, (d) commit+push on fast-forward `main`, (e) update the evidence matrix and roadmap. No empty plans, stubs, or TODOs shipped as features.
 
 **Candidate milestones (pick one at a time):**
-- None remaining — all roadmap candidate milestones (M-31 through M-35) are DONE.
+- M-26 — kernel adoption only on measured gain (NOT DONE, pending) — see Milestone 26 above.
+- M-31 through M-35 — not defined; no commit SHAs or descriptions. Either assign each a commit/scope or remove from the candidate list.
 
 ## Gates (never bypassed)
 

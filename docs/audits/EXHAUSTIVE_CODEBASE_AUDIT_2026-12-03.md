@@ -742,7 +742,7 @@ All `lab/` components are source-inspected implementations with associated test 
 
 2. **Historical test total inconsistency — RECONCILED with scope caveat.** 249 (commit `5a36ec6`), 253 (commit `9063a3d`), 256 (commit `d25de5e`+`0259b38`) appear in different documents with different scopes; arithmetic not perfectly clean (249 + 14 ≠ 256). Not re-executed. Current-commit baseline: **287 passed on `lab/` at `6e1fa9a`, execution-verified** (lab/ only; historical totals included `experiments/harness/tests` and `experiments/v11_prototypes/tests`).
 
-3. **Roadmap M-31 contradiction — UNRESOLVED.** Simultaneously described as "next undone milestone" and "all roadmap candidate milestones (M-31 through M-35) are DONE." M-31 has no commit SHA or description in `EXECUTABLE_ROADMAP_2026-12-02.md`.
+3. **Roadmap M-31 contradiction — RESOLVED.** `EXECUTABLE_ROADMAP_2026-12-02.md` clarified: M-31 through M-35 are NOT all DONE — M-31/M-32/M-33 have no entries, commit SHAs, or descriptions; M-26 is NOT DONE (pending); M-28 is PARTIAL (Windows CI unverified). Next milestone to execute is M-26 (kernel adoption on measured gain).
 
 4. **SHA256SUMS.txt entry count discrepancy — RESOLVED as temporal.** Documents cite 144 (VALIDATION_REPORT line 16), 145 (CHANGELOG line 7, CURRENT_STATUS line 63), 154 (CURRENT_STATUS line 85), 158 (VALIDATION_REPORT line 9). Actual file has 293 lines (including headers/blanks); these numbers refer to different points in time as the manifest grew. No conflict — same manifest at different growth stages.
 
