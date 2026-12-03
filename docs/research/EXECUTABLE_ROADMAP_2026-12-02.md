@@ -86,4 +86,4 @@ EN-2 (PENDING).
 
 ## How to execute
 
-Pick the next undone milestone (currently M-31). Implement, test, lint, security-check, verify reproducibility, update `SHA256SUMS.txt`, commit with a milestone message, rebase+push fast-forward to `origin/main`, then update this roadmap and the evidence matrix with the new date and commit SHA. Repeat.
+Pick the next undone milestone (currently M-26). Implement, test, lint, security-check, verify reproducibility, update `SHA256SUMS.txt`, commit with a milestone message, rebase+push fast-forward to `origin/main`, then update this roadmap and the evidence matrix with the new date and commit SHA. Repeat.

@@ -1,0 +1,8 @@
+# Repository root dependency manifest (pinned for reproducible builds)
+# Pinned versions match the repo-local .venv environment.
+# See docs/research/CONFIG_MANIFEST_VERSIONING_AUDIT_2026-12-02.md (gap CFG-1).
+#
+# CPU-only environment. No CUDA.
+torch==2.15.0+cpu
+numpy==2.5.5
+pytest==9.2.0
