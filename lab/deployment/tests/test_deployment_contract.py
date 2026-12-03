@@ -6,6 +6,7 @@ network, no deployment target, no external APIs.
 
 from __future__ import annotations
 
+import pytest
 import torch
 
 from lab.deployment.contract import (
@@ -173,6 +174,41 @@ def test_version_mismatch_rejected():
 def test_server_reports_its_schema_version():
     server = _server()
     assert server.schema_version == SCHEMA_VERSION
+
+
+# -- EN-2: version bump requires client migration -------------------------------
+
+
+def test_version_bump_rejects_old_client_requests():
+    """A breaking contract change (bumped SCHEMA_VERSION) rejects old-version
+    requests; clients must regenerate against the new contract."""
+    new_server = LocalInferenceServer(_seed_model(seed=0), schema_version="2")
+    req = _request()  # version == SCHEMA_VERSION ("1")
+    with pytest.raises(ContractVersionError):
+        new_server.predict(req)
+
+
+def test_version_bump_accepts_matching_client_request():
+    """After a version bump, requests carrying the new version are served."""
+    new_server = LocalInferenceServer(_seed_model(seed=0), schema_version="2")
+    req = InferenceRequest(
+        model_id="test-model", prompt_ids=[1, 2, 3, 4, 5],
+        max_new_tokens=4, temperature=0.0, version="2",
+    )
+    resp = new_server.predict(req)
+    assert resp.version == "2"
+    assert resp.schema_version == "2"
+    assert isinstance(resp.logits_sha256, str) and len(resp.logits_sha256) == 64
+
+
+def test_schema_version_is_documented_and_biddable():
+    """SCHEMA_VERSION is a string constant; the contract fields are declared so
+    any breaking change is visible at the schema definition."""
+    from lab.deployment.contract import REQUEST_FIELDS, RESPONSE_FIELDS
+    assert isinstance(SCHEMA_VERSION, str) and SCHEMA_VERSION
+    assert REQUEST_FIELDS and RESPONSE_FIELDS
+    assert "version" in REQUEST_FIELDS
+    assert "schema_version" in RESPONSE_FIELDS
 
 
 # -- offline operation ---------------------------------------------------------

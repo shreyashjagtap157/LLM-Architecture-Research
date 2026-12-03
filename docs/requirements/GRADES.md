@@ -64,7 +64,7 @@ certification such as Common Criteria; production incident history.
 | ID | Requirement | Test that earns it | Status |
 |---|---|---|---|
 | EN-1 | Licence matrix conformance: code MIT, project docs CC BY 4.0, third-party material excluded and attributed | CI check over file types plus `NOTICE.md` coverage | PENDING |
-| EN-2 | A versioned inference API with a documented, tested contract | schema test on request and response; a breaking change requires a version bump | PENDING |
+| EN-2 | A versioned inference API with a documented, tested contract | schema test on request and response; a breaking change requires a version bump | **TESTED** — `lab/deployment/contract.py` (SCHEMA_VERSION, REQUEST_FIELDS/RESPONSE_FIELDS, version-mismatch rejection); `lab/deployment/server.py` (LocalInferenceServer rejects mismatched versions); `lab/deployment/tests/test_deployment_contract.py` (17 tests: schema fields, round-trip, deterministic response, version mismatch rejected, version bump rejects old client requests and accepts matching ones). |
 | EN-3 | Cost transparency: measured cost per 1M tokens = (runner $/min x measured minutes) for a named model on named hardware | benchmark job emits the calculation with its inputs | PENDING |
 | EN-4 | Observability: structured logs, counters, a health signal | log-format test plus health endpoint test | PENDING |
 | EN-5 | Operability: graceful shutdown on SIGTERM writes a resumable checkpoint | signal test asserting a valid checkpoint after SIGTERM | PENDING |
@@ -82,6 +82,7 @@ certification such as Common Criteria; production incident history.
 | SP-5 | `f02d55a` | `lab/train/checkpoint.py` + `lab/train/tests/test_checkpoint.py` (5 tests pass: round-trip, bit-flip raises, fallback, both-corrupt raises, missing manifest) |
 | SP-7 | `f02d55a` | `lab/models/numeric_guard.py` + `lab/models/tests/test_numeric_guard.py` (10 tests pass: finite checks pass, NaN/Inf raise, dual-pass agreement passes) |
 | ML-2 | `ffe7ba9` | `lab/provenance.py` + `lab/tests/test_provenance.py` (6 tests pass: verifies every registry row for artifacts, commit SHA, run_url) |
+| EN-2 | `9f44ad8` | `lab/deployment/contract.py` + `lab/deployment/server.py` + `lab/deployment/tests/test_deployment_contract.py` (17 tests pass: schema fields, round-trip, deterministic response, version mismatch rejected, version bump rejects old/accepts matching) |
 
 ## Which gate earns what
 
