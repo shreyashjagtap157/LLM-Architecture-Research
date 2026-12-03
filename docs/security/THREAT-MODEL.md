@@ -25,6 +25,9 @@
 | T-08 | Non-causal sequence processing (future leakage) | Model correctness | Medium | Low | Causality property tests on dense baseline and n-gram adapter | `lab/models/tests/test_models.py` |
 | T-09 | Unrecorded experiment run (no provenance) | Auditability | Medium | Low | Single entry point; every run emits a provenance-bearing record | CONTRIBUTING.md anti-goal 7 |
 | T-10 | Unauthorized capability use (shell, network, path access) | Credentials, model weights, run artifacts, host system | High | Low | Deny-by-default capability registry; no tool enabled by default; only the application grants, never the model | `lab/security/capabilities.py` + `lab/security/tests/test_capabilities.py` (earns ML-5) |
+| T-11 | Prompt injection via user input or retrieved content | Model behaviour, application policy | High | Medium | Injection pattern detection; retrieval source validation; context integrity checks | `lab/safety/canaries.py` + `lab/safety/adversarial.py` + `lab/safety/tests/test_adversarial.py` (earns ML-6 in part) |
+| T-12 | Data poisoning via duplicate/near-duplicate/canary/trigger insertion | Training data integrity, model behaviour | High | Medium | Poisoning token-sequence detection; duplicate/near-duplicate rate measurement; canary checks | `lab/safety/canaries.py` + `lab/safety/adversarial.py` + `lab/safety/tests/test_adversarial.py` (earns ML-6 in part) |
+| T-13 | Capability-boundary exploitation via model-generated authorization | Credentials, model weights, host system | High | Low | ML-5 CapabilityPolicy enforced independently of model output; mocked execution sinks never invoked on denial | `lab/security/capabilities.py` + `lab/safety/adversarial.py` + `lab/safety/tests/test_adversarial.py` (earns ML-6 in part) |
 
 ## 3. Secure defaults
 
