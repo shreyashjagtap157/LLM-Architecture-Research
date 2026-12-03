@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
-from lab.sbom import check_lockfile_drift, generate_sbom, sbom_to_dict, write_sbom
+from lab.licence_allowlist import check_licence_allowlist
+from lab.sbom import check_lockfile_drift, generate_sbom, main, sbom_to_dict, write_sbom
 
 
 def test_generate_sbom_returns_entries_with_name_version_licence():
@@ -70,3 +72,46 @@ def test_check_lockfile_drift_detects_version_mismatch(tmp_path):
     lock.write_text("torch==2.10.0+cpu\n", encoding="utf-8")
     drifts = check_lockfile_drift(req, lock)
     assert any("2.15.0+cpu" in d and "2.10.0+cpu" in d for d in drifts)
+
+
+def test_main_checks_pass(capsys):
+    """main() with no arguments runs all checks and reports success."""
+    main([])
+    captured = capsys.readouterr()
+    assert "ML-4 supply-chain checks passed" in captured.out
+
+
+def test_main_exits_nonzero_on_licence_violation(monkeypatch, capsys):
+    """main() exits non-zero when a licence allowlist violation exists."""
+    import lab.sbom as sbom_module
+
+    monkeypatch.setattr(
+        sbom_module,
+        "check_licence_allowlist",
+        lambda sbom: [
+            {"name": "bad-pkg", "version": "1.0", "licence": "GPL-3.0-only"}
+        ],
+    )
+    monkeypatch.setattr(sbom_module, "check_lockfile_drift", lambda **kw: [])
+    with pytest.raises(SystemExit) as excinfo:
+        main([])
+    assert excinfo.value.code == 1
+    captured = capsys.readouterr()
+    assert "LICENCE VIOLATION" in captured.out
+
+
+def test_main_exits_nonzero_on_lockfile_drift(monkeypatch, capsys):
+    """main() exits non-zero when lockfile drift is detected."""
+    import lab.sbom as sbom_module
+
+    monkeypatch.setattr(sbom_module, "check_licence_allowlist", lambda sbom: [])
+    monkeypatch.setattr(
+        sbom_module,
+        "check_lockfile_drift",
+        lambda **kw: ["numpy: requirements.txt=2.5.5, requirements.lock.txt=2.4.0"],
+    )
+    with pytest.raises(SystemExit) as excinfo:
+        main([])
+    assert excinfo.value.code == 1
+    captured = capsys.readouterr()
+    assert "LOCKFILE DRIFT" in captured.out

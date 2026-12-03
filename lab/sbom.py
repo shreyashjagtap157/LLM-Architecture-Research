@@ -15,6 +15,8 @@ import json
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from lab.licence_allowlist import check_licence_allowlist
+
 
 def _licence_for(dist: m.Distribution) -> Optional[str]:
     """Extract a short licence identifier from a distribution's metadata."""
@@ -64,6 +66,51 @@ def write_sbom(path: str | Path) -> None:
 def sbom_to_dict(sbom: List[Dict[str, str]]) -> Dict[str, Dict[str, str]]:
     """Convert an SBOM list to a name-keyed dict for easy lookup."""
     return {entry["name"].lower(): entry for entry in sbom}
+
+
+def main(argv: Optional[List[str]] = None) -> None:
+    """CLI entry point: generate SBOM, check licence allowlist and lockfile drift.
+
+    Exits non-zero on any violation, suitable for CI use.
+    ``argv`` defaults to ``sys.argv``; pass an empty list for programmatic use.
+    """
+    import argparse
+
+    parser = argparse.ArgumentParser(description="SBOM and supply-chain checks")
+    parser.add_argument(
+        "--check-licence-allowlist",
+        action="store_true",
+        help="Verify every installed package licence passes the allowlist",
+    )
+    parser.add_argument(
+        "--check-lockfile-drift",
+        action="store_true",
+        help="Verify requirements.txt pins match requirements.lock.txt",
+    )
+    args = parser.parse_args(argv)
+
+    failures: List[str] = []
+
+    if args.check_licence_allowlist or not (args.check_licence_allowlist or args.check_lockfile_drift):
+        sbom = generate_sbom()
+        violations = check_licence_allowlist(sbom)
+        for v in violations:
+            failures.append(f"LICENCE VIOLATION: {v['name']}=={v['version']} ({v['licence']})")
+
+    if args.check_lockfile_drift or not (args.check_licence_allowlist or args.check_lockfile_drift):
+        drifts = check_lockfile_drift()
+        for d in drifts:
+            failures.append(f"LOCKFILE DRIFT: {d}")
+
+    if failures:
+        for f in failures:
+            print(f)
+        raise SystemExit(1)
+    print("ML-4 supply-chain checks passed: licence allowlist OK, lockfile drift none.")
+
+
+if __name__ == "__main__":
+    main()
 
 
 def check_lockfile_drift(
