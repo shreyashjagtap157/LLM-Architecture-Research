@@ -81,7 +81,7 @@ certification such as Common Criteria; production incident history.
 | SP-4 | `f02d55a` | `lab/train/resume.py` + `lab/train/tests/test_resume.py` (3 tests pass: rejoins curve, corrupt checkpoint starts fresh, missing checkpoint starts fresh) |
 | SP-5 | `f02d55a` | `lab/train/checkpoint.py` + `lab/train/tests/test_checkpoint.py` (5 tests pass: round-trip, bit-flip raises, fallback, both-corrupt raises, missing manifest) |
 | SP-7 | `f02d55a` | `lab/models/numeric_guard.py` + `lab/models/tests/test_numeric_guard.py` (10 tests pass: finite checks pass, NaN/Inf raise, dual-pass agreement passes) |
-| ML-2 | upcoming commit | `lab/provenance.py` + `lab/tests/test_provenance.py` (6 tests pass: verifies every registry row for artifacts, commit SHA, run_url) |
+| ML-2 | `ffe7ba9` | `lab/provenance.py` + `lab/tests/test_provenance.py` (6 tests pass: verifies every registry row for artifacts, commit SHA, run_url) |
 
 ## Which gate earns what
 
