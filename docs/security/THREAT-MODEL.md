@@ -24,6 +24,7 @@
 | T-07 | Unknown config keys silently altering an experiment | Config integrity | Medium | Low | Frozen config, unknown-key rejection, canonical hash | `lab/tests/test_config.py` |
 | T-08 | Non-causal sequence processing (future leakage) | Model correctness | Medium | Low | Causality property tests on dense baseline and n-gram adapter | `lab/models/tests/test_models.py` |
 | T-09 | Unrecorded experiment run (no provenance) | Auditability | Medium | Low | Single entry point; every run emits a provenance-bearing record | CONTRIBUTING.md anti-goal 7 |
+| T-10 | Unauthorized capability use (shell, network, path access) | Credentials, model weights, run artifacts, host system | High | Low | Deny-by-default capability registry; no tool enabled by default; only the application grants, never the model | `lab/security/capabilities.py` + `lab/security/tests/test_capabilities.py` (earns ML-5) |
 
 ## 3. Secure defaults
 

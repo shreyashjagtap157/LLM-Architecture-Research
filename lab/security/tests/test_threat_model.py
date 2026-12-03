@@ -89,6 +89,13 @@ THREATS: List[Dict[str, object]] = [
         "test": None,
         "residual_risk": "Policy: CONTRIBUTING.md anti-goal 7; single entry point, every run emits a provenance-bearing record.",
     },
+    {
+        "id": "T-10",
+        "threat": "Unauthorized capability use (shell, network, path access)",
+        "asset": "Credentials, model weights, run artifacts, host system",
+        "test": "lab/security/tests/test_capabilities.py",
+        "residual_risk": None,
+    },
 ]
 
 
@@ -171,7 +178,7 @@ def test_threat_class_pass_rates_recorded():
 
 
 def test_all_threat_ids_present():
-    expected = {f"T-{i:02d}" for i in range(1, 10)}
+    expected = {f"T-{i:02d}" for i in range(1, 11)}
     actual = {r.id for r in THREAT_CLASS_RESULTS}
     assert actual == expected, f"threat IDs mismatch: {actual} vs {expected}"
 
