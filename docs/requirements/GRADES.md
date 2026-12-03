@@ -82,7 +82,7 @@ certification such as Common Criteria; production incident history.
 | SP-5 | `f02d55a` | `lab/train/checkpoint.py` + `lab/train/tests/test_checkpoint.py` (5 tests pass: round-trip, bit-flip raises, fallback, both-corrupt raises, missing manifest) |
 | SP-7 | `f02d55a` | `lab/models/numeric_guard.py` + `lab/models/tests/test_numeric_guard.py` (10 tests pass: finite checks pass, NaN/Inf raise, dual-pass agreement passes) |
 | ML-2 | `ffe7ba9` | `lab/provenance.py` + `lab/tests/test_provenance.py` (6 tests pass: verifies every registry row for artifacts, commit SHA, run_url) |
-| EN-2 | `9f44ad8` | `lab/deployment/contract.py` + `lab/deployment/server.py` + `lab/deployment/tests/test_deployment_contract.py` (17 tests pass: schema fields, round-trip, deterministic response, version mismatch rejected, version bump rejects old/accepts matching) |
+| EN-2 | `31334bf` | `lab/deployment/contract.py` + `lab/deployment/server.py` + `lab/deployment/tests/test_deployment_contract.py` (17 tests pass: schema fields, round-trip, deterministic response, version mismatch rejected, version bump rejects old/accepts matching) |
 
 ## Which gate earns what
 
