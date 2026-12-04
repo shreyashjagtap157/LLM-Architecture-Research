@@ -141,3 +141,163 @@ class DenseDecoder(nn.Module):
     def num_active_params(self) -> int:
         """Dense model: every parameter is active on every token."""
         return self.num_params()
+
+
+class GroupedQueryCausalAttention(nn.Module):
+    """Grouped-query causal self-attention (v10 section 4.5).
+
+    ``n_head`` query heads share ``n_kv_head`` key/value heads; each group of
+    ``n_head // n_kv_head`` query heads attends to the same KV head.  When
+    ``n_kv_head == n_head`` this is identical to multi-head attention; when
+    ``n_kv_head < n_head`` it uses fewer KV parameters and a smaller KV cache
+    at the cost of less expressive key/value capacity.  GQA is v10's
+    lower-complexity attention baseline when KV-cache size is a constraint.
+
+    Strictly causal: position t can only attend to positions <= t, so future
+    tokens can never influence earlier routing or logits.
+    """
+
+    def __init__(
+        self,
+        d_model: int,
+        n_head: int,
+        n_kv_head: int,
+        block_size: int,
+        dropout: float = 0.0,
+    ) -> None:
+        super().__init__()
+        if d_model % n_head != 0:
+            raise ValueError("d_model must be divisible by n_head")
+        if n_head % n_kv_head != 0:
+            raise ValueError("n_head must be divisible by n_kv_head")
+        if not (1 <= n_kv_head <= n_head):
+            raise ValueError("n_kv_head must be in [1, n_head]")
+        self.n_head = n_head
+        self.n_kv_head = n_kv_head
+        self.group_size = n_head // n_kv_head
+        self.head_dim = d_model // n_head
+        # Query projection: full d_model.  K/V projections are sized by the
+        # smaller number of KV heads, which is where GQA saves parameters and
+        # KV-cache bytes versus MHA.
+        self.q_proj = nn.Linear(d_model, d_model, bias=True)
+        self.kv_proj = nn.Linear(d_model, 2 * n_kv_head * self.head_dim, bias=False)
+        self.c_proj = nn.Linear(d_model, d_model, bias=False)
+        self.attn_dropout = nn.Dropout(dropout)
+        self.resid_dropout = nn.Dropout(dropout)
+        mask = torch.tril(torch.ones(block_size, block_size, dtype=torch.bool))
+        self.register_buffer("causal_mask", mask.view(1, 1, block_size, block_size), persistent=False)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        batch, steps, channels = x.shape
+        if steps > self.causal_mask.shape[-1]:
+            raise ValueError("sequence longer than block_size")
+        query = self.q_proj(x).view(batch, steps, self.n_head, self.head_dim).transpose(1, 2)
+        kv = self.kv_proj(x).view(batch, steps, self.n_kv_head, 2 * self.head_dim).transpose(1, 2)
+        key, value = kv.chunk(2, dim=-1)
+        # Expand each KV head to its group of query heads so Q/K/V shapes match.
+        key = key.repeat_interleave(self.group_size, dim=1)
+        value = value.repeat_interleave(self.group_size, dim=1)
+        weights = (query @ key.transpose(-2, -1)) / math.sqrt(self.head_dim)
+        mask = self.causal_mask[:, :, :steps, :steps]
+        weights = weights.masked_fill(~mask, float("-inf"))
+        weights = self.attn_dropout(F.softmax(weights, dim=-1))
+        out = weights @ value
+        out = out.transpose(1, 2).contiguous().view(batch, steps, channels)
+        return self.resid_dropout(self.c_proj(out))
+
+
+class GQABlock(nn.Module):
+    """Pre-norm block whose mixer is grouped-query attention."""
+
+    def __init__(
+        self,
+        d_model: int,
+        n_head: int,
+        n_kv_head: int,
+        block_size: int,
+        dropout: float = 0.0,
+    ) -> None:
+        super().__init__()
+        self.ln_1 = nn.LayerNorm(d_model)
+        self.attn = GroupedQueryCausalAttention(d_model, n_head, n_kv_head, block_size, dropout)
+        self.ln_2 = nn.LayerNorm(d_model)
+        self.mlp = MLP(d_model, dropout)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        x = x + self.attn(self.ln_1(x))
+        return x + self.mlp(self.ln_2(x))
+
+
+class GQADecoder(nn.Module):
+    """Decoder-only Transformer with a grouped-query attention mixer.
+
+    Mirrors :class:`DenseDecoder` exactly except the mixer is
+    ``GroupedQueryCausalAttention`` instead of multi-head attention.  Used for
+    matched-parameter ablation of the GQA lever (v10 section 4.5 / section 11.3).
+    """
+
+    def __init__(
+        self,
+        vocab_size: int,
+        block_size: int = 128,
+        n_layer: int = 3,
+        n_head: int = 4,
+        n_kv_head: int = 1,
+        d_model: int = 192,
+        dropout: float = 0.0,
+    ) -> None:
+        super().__init__()
+        self.block_size = block_size
+        self.token_embedding = nn.Embedding(vocab_size, d_model)
+        self.position_embedding = nn.Embedding(block_size, d_model)
+        self.blocks = nn.ModuleList(
+            [GQABlock(d_model, n_head, n_kv_head, block_size, dropout) for _ in range(n_layer)]
+        )
+        self.ln_f = nn.LayerNorm(d_model)
+        self.lm_head = nn.Linear(d_model, vocab_size, bias=False)
+        self.lm_head.weight = self.token_embedding.weight
+        self.apply(self._init_weights)
+
+    @staticmethod
+    def _init_weights(module: nn.Module) -> None:
+        if isinstance(module, nn.Linear):
+            nn.init.normal_(module.weight, mean=0.0, std=0.02)
+            if module.bias is not None:
+                nn.init.zeros_(module.bias)
+        elif isinstance(module, nn.Embedding):
+            nn.init.normal_(module.weight, mean=0.0, std=0.02)
+
+    def forward(self, idx: torch.Tensor, targets: torch.Tensor | None = None):
+        batch, steps = idx.shape
+        if steps > self.block_size:
+            raise ValueError("sequence longer than block_size")
+        positions = torch.arange(steps, device=idx.device)
+        x = self.token_embedding(idx) + self.position_embedding(positions)[None, :, :]
+        for block in self.blocks:
+            x = block(x)
+        logits = self.lm_head(self.ln_f(x))
+        loss = None
+        if targets is not None:
+            loss = F.cross_entropy(logits.view(batch * steps, -1), targets.reshape(batch * steps))
+        return logits, loss
+
+    @torch.no_grad()
+    def generate(self, idx: torch.Tensor, max_new_tokens: int, temperature: float = 0.0):
+        for _ in range(max_new_tokens):
+            context = idx[:, -self.block_size:]
+            logits, _ = self(context)
+            next_logits = logits[:, -1, :]
+            if temperature <= 0.0:
+                next_token = torch.argmax(next_logits, dim=-1, keepdim=True)
+            else:
+                probs = F.softmax(next_logits / temperature, dim=-1)
+                next_token = torch.multinomial(probs, num_samples=1)
+            idx = torch.cat((idx, next_token), dim=1)
+        return idx
+
+    def num_params(self) -> int:
+        return sum(p.numel() for p in self.parameters())
+
+    def num_active_params(self) -> int:
+        """GQA model: every parameter is active on every token."""
+        return self.num_params()

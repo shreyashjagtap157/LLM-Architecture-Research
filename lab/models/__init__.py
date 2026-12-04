@@ -18,7 +18,7 @@ import torch
 
 from lab.config import LabConfig
 
-from .dense import DenseDecoder
+from .dense import DenseDecoder, GQADecoder
 from .hybrid_decoder import HybridDecoder
 
 
@@ -27,7 +27,9 @@ def build_model(config: LabConfig, vocab_size: int, seed: int = 0):
 
     Supported ``config.model["family"]`` values:
 
-    - ``"dense"``: dense decoder-only Transformer (the control baseline).
+    - ``"dense"``: dense decoder-only Transformer (MHA, the control baseline).
+    - ``"gqa"``: grouped-query attention decoder (v10 section 4.5), with
+      ``n_kv_head`` key/value heads shared across ``n_head`` query heads.
     - ``"hybrid"``: hybrid dense / linear-attention decoder with a static
       per-layer mixing schedule (§4).
 
@@ -49,6 +51,11 @@ def build_model(config: LabConfig, vocab_size: int, seed: int = 0):
     torch.manual_seed(seed)
     if family == "dense":
         model = DenseDecoder(**common)
+    elif family == "gqa":
+        model = GQADecoder(
+            n_kv_head=int(model_cfg.pop("n_kv_head", 1)),
+            **common,
+        )
     elif family == "hybrid":
         model = HybridDecoder(
             schedule=model_cfg.pop("schedule", None),
@@ -62,4 +69,4 @@ def build_model(config: LabConfig, vocab_size: int, seed: int = 0):
     return model
 
 
-__all__ = ["DenseDecoder", "HybridDecoder", "build_model"]
+__all__ = ["DenseDecoder", "GQADecoder", "HybridDecoder", "build_model"]

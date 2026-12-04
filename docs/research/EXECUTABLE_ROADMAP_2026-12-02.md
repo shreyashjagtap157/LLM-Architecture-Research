@@ -75,6 +75,14 @@ Trainable hybrid decoder + matched dense/hybrid pilot (§4.3 / §5.3 / §5 Level
 - **Commit `6f83e6a`** `docs(status): record post-snapshot milestones and current green state`.
 - Pilot result (synthetic, matched depth/width, no superiority claim §5.4): dense val_loss 1.3518 (26,368 params) vs hybrid val_loss 1.3547 (27,360 params); both train stably. Full suite 507 passed, 0 failed.
 
+## Milestone 37 — DONE (this commit)
+
+GQA operator pilot matched vs dense control (v10 §4.5 / §11.3):
+
+- `GQADecoder` (grouped-query attention: n_kv_head key/value heads shared across n_head query heads) added to `lab/models/dense.py`; `build_model` "gqa" family; 10 new property tests; `run_gqa_vs_dense_pilot.py`.
+- Multi-seed synthetic pilot, registries chained valid (reproducibility verified): dense val_loss 1.3516 (26,368 params) vs GQA val_loss 1.3493 (23,168 params); both train stably. GQA uses fewer params and a smaller KV cache at matched dims — the measured efficiency result per §4.5. No superiority claimed (§5.4).
+- Full suite 519 passed, 0 failed.
+
 ## Milestone 31–33 — NOT DEFINED
 
 M-31 through M-33 have no entries, commit SHAs, or descriptions. Either assign each a commit/scope or remove from the candidate list before the next release cut.
@@ -84,7 +92,7 @@ M-31 through M-33 have no entries, commit SHAs, or descriptions. Either assign e
 
 **Candidate milestones (pick one at a time):**
 - M-31 through M-33 — not defined; assign a commit/scope or remove.
-- Next research operator pilot: GQA or MLA attention variant matched against the dense control at matched parameters (v10 §4.5), with a training comparison like the hybrid pilot.
+- Next research operator pilot: MLA attention variant matched against the dense/GQA controls at matched parameters (v10 §4.5), with a multi-seed training comparison recorded to the registry.
 
 ## Gates (never bypassed)
 
