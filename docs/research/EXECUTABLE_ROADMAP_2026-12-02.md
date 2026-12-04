@@ -91,16 +91,66 @@ MLA operator pilot matched vs dense control (v10 §4.5 / §11.3):
 - Multi-seed synthetic pilot, registries chained valid (reproducibility verified): dense val_loss 1.3516 (26,368 params, 128 KV bytes/position) vs MLA val_loss 1.3387 (25,216 params, 32 KV bytes/position); both train stably. 4x smaller KV cache — the measured efficiency result per §4.5. No superiority claimed (§5.4).
 - Full suite 529 passed, 0 failed.
 
-## Milestone 31–33 — NOT DEFINED
+## Milestone 31 — NOT DONE (proposed)
 
-M-31 through M-33 have no entries, commit SHAs, or descriptions. Either assign each a commit/scope or remove from the candidate list before the next release cut.
+Multi-seed attention-mixer ablation (dense vs GQA vs MLA). Run the three
+mixers at matched depth/width/d_model with more seeds (e.g. 5 seeds) and a
+held-out eval set, record multi-seed mean/std/CI95 to the experiment registry,
+and verify registry chains are valid. Use synthetic corpus only (gate CLOSED).
+No superiority claim (§5.4). Exit: registry rows valid, CI95 reported for all
+three variants, full suite green.
+
+## Milestone 32 — NOT DONE (proposed)
+
+Slot-store lifecycle hardening on `exp/memory-slots-v10s7`. Add the
+§7.4 lifecycle tests needed to consider promoting the SlotStore experiment
+toward `main`: distractor writes, no-write-signal rejection, prompt-injection
+resistance, and open-text entity-resolution behavior. Exit: new tests pass,
+experiment candidate still disabled by default, full suite green on the branch.
+
+## Milestone 33 — NOT DONE (proposed)
+
+Dataset-rights manifest preparation. Draft a pending dataset-rights manifest
+for a specific, immutable public-dataset revision (source, revision SHA, licence,
+terms, intended training/evaluation use, privacy review) using
+`experiments/v11_prototypes/dataset_rights_manifest.template.json`. This is
+readiness only — the manifest must fail closed and awaits authorized human
+sign-off before any corpus is materialized (§6.2). Exit: manifest template
+filled and committed, gate still CLOSED, no corpus downloaded.
+
+## Experimental branch: exp/memory-slots-v10s7 (commit `91ad694`, pushed to origin)
+
+Bounded request-local editable slot memory (v10 section 7.4) — an isolated
+experiment on a separate branch off `main`, per §17.3.
+
+- **Research objective:** validate the lifecycle contract of a per-request
+  versioned slot store (write gate, overwrite-with-provenance, protect,
+  invalidate, expire, retrieve, sparse-retrieval fallback, hard slot/byte
+  budget, exposed costs, cross-request isolation).
+- **Hypothesis:** an explicit bounded slot store can enforce write-gate +
+  admissibility, preserve conflicting versions with provenance, and enforce a
+  hard per-request budget without cross-request leakage.
+- **Isolated implementation scope:** `lab/memory/slots.py` (`SlotStore`,
+  `SlotRecord`, `SlotWriteResult`, `SlotFallbackResult`) — a pure-Python,
+  synthetic, in-memory experiment candidate.  Not wired into any model;
+  disabled by default per §7.4.
+- **Tests:** `lab/memory/tests/test_slots.py` — 19 property tests (write gate,
+  inadmissible rejection, versioning/supersedes, expiry, invalidate
+  authorization, protect, LRU slot budget, byte budget, cost exposure, fallback
+  miss, cross-request isolation, JSON-friendly snapshot).
+- **Result:** 19/19 pass; full suite 548 passed, 0 failed on this branch.
+- **Verdict:** contract implemented and tested; remains an experiment
+  candidate (not promoted to `main`, disabled by default per §7.4) until its
+  full lifecycle suite (distractor, no-write-signal, prompt-injection,
+  open-text entity resolution) passes per §7.4.
 
 **Goal:** extend coverage per the full lifecycle, one small milestone at a time.  
 **Rule:** each milestone must (a) use synthetic data only while the gate is CLOSED, (b) add tests, (c) verify reproducibility, (d) commit+push on fast-forward `main`, (e) update the evidence matrix and roadmap. No empty plans, stubs, or TODOs shipped as features.
 
 **Candidate milestones (pick one at a time):**
-- M-31 through M-33 — not defined; assign a commit/scope or remove.
-- Next research operator pilot: MLA attention variant matched against the dense/GQA controls at matched parameters (v10 §4.5), with a multi-seed training comparison recorded to the registry.
+- M-31 — multi-seed attention-mixer ablation (NOT DONE, proposed above).
+- M-32 — slot-store lifecycle hardening (NOT DONE, proposed above).
+- M-33 — dataset-rights manifest preparation (NOT DONE, proposed above).
 
 ## Gates (never bypassed)
 
