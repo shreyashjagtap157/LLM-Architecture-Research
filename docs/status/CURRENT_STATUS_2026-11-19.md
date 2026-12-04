@@ -109,6 +109,8 @@ The repository has advanced past the 2026-11-19 snapshot on local `main` (not ye
 |---|---|---|---|
 | Restore lab test suite to green (fix experiment.py registry-chain ordering; register default telemetry health checks; fix test import) | `9e8beec` | green | `pytest -q lab/ experiments/harness/tests experiments/v11_prototypes/tests` → **493 passed, 0 failed** |
 | Trainable hybrid decoder + matched dense/hybrid pilot (§4.3 mixers schedule, §5.3 `build_model()`, 14 new tests, pilot script) | `5641860` | green | `lab/models/hybrid_decoder.py`, `lab/models/__init__.py`, `lab/models/tests/test_hybrid_decoder.py`, `run_hybrid_vs_dense_pilot.py`; **507 passed, 0 failed** full suite; pilot dense val_loss 1.3518 (26,368 params) vs hybrid val_loss 1.3547 (27,360 params) on matched synthetic corpus — no superiority claim (§5.4) |
+| M-26 kernel adoption on measured gain (keep naive baseline; blocked-matmul speedups 0.42x/0.09x/0.05x all below 1.10x threshold) | `d2e717c` | green | `run_matmul_kernel_decision.py`, `results/kernel_decision_2026-12-04.json`, `lab/hardware/tests/test_hardware.py` M-26 tests; hardware env recorded, no specialized kernel adopted |
+| GQA operator pilot matched vs dense control (§4.5 / §11.3) — GQADecoder, `build_model` "gqa" family, 10 tests; dense val_loss 1.3516 (26,368 params) vs GQA val_loss 1.3493 (23,168 params), registry chains valid | `950b074` | green | `lab/models/dense.py`, `lab/models/__init__.py`, `lab/models/tests/test_gqa.py`, `run_gqa_vs_dense_pilot.py`; **519 passed, 0 failed** full suite — no superiority claim (§5.4) |
 
 Notes:
 
