@@ -346,6 +346,30 @@ def benchmark_matmul_kernels(
     )
 
 
+def cost_per_1m_tokens(
+    runner_dollar_per_min: float,
+    tokens_per_second: float,
+) -> float:
+    """Estimated cost per 1M tokens (decode) = runner $/min × measured minutes per token × 1e6.
+
+    Args:
+        runner_dollar_per_min: cost of the named runner in dollars per minute.
+        tokens_per_second: measured decode throughput in tokens per second.
+
+    Returns:
+        Estimated US dollars per 1M decoded tokens.  This is an estimate
+        derived from measured throughput and a configured runner rate; it is
+        not a target and not comparable across machines without recording the
+        environment and the runner rate.
+    """
+    if runner_dollar_per_min < 0:
+        raise ValueError("runner_dollar_per_min must be non-negative")
+    if not isinstance(tokens_per_second, (int, float)) or tokens_per_second <= 0:
+        raise ValueError("tokens_per_second must be a positive number")
+    minutes_per_token = 1.0 / float(tokens_per_second) / 60.0
+    return float(runner_dollar_per_min) * minutes_per_token * 1e6
+
+
 # -- hardware / resource profiling for EN-4 observability ---------------------
 
 

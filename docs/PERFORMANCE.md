@@ -26,8 +26,16 @@ named runner.
 ## Cost reference (EN-3)
 
 Estimated cost per 1M tokens (decode) = runner $/min × measured minutes per token × 1e6.
-No runner $/min is configured in this repo, so no cost figure is claimed.
-Record the rate and recompute when a named runner rate exists.
+
+Example using the measured decode throughput on this runner (185.40 tokens/s)
+and an example runner rate of $0.10/min:
+
+- minutes per token = 1 / 185.40 / 60 ≈ 8.99e-5 min/token
+- cost per 1M tokens ≈ $0.10/min × 8.99e-5 min/token × 1e6 ≈ $8.99 per 1M tokens
+
+This rate is an example only, not a cost claim or target. No runner $/min is
+configured as authoritative in this repo; record the actual rate and recompute
+when a named runner rate exists. Re-run after any model/runtime change.
 
 ## Standing rule (SP-6 / EN-3)
 

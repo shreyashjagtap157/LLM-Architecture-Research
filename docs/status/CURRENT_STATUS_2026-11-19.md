@@ -120,5 +120,6 @@ Notes:
 - `lab/` now contains alignment, compression, deployment, distributed, hardware, models, retrieval, safety, security and train modules in addition to the v9 pilot and v11 prototypes described above.
 - The dataset rights gate remains **CLOSED**; all training and evidence above uses synthetic in-memory corpora only — no corpus is downloaded, materialized or trained on.
 - **EN-5 (Operability) is now TESTED** — `lab/train/resume.py` SIGTERM graceful shutdown writes a resumable checkpoint; `lab/train/tests/test_resume.py` (incl. `test_sigterm_graceful_shutdown_writes_resumable_checkpoint`) passes; recorded in `docs/requirements/GRADES.md`.
+- **EN-3 (Cost transparency) is now TESTED** — `lab/hardware/__init__.py` (`cost_per_1m_tokens`); `lab/hardware/tests/test_hardware.py` verifies the formula using measured decode throughput (185.40 tokens/s) and an example runner rate ($0.10/min); `docs/PERFORMANCE.md` records the cost reference; recorded in `docs/requirements/GRADES.md`.
 - `New Text Document.txt` is an untracked local file and is not part of the repository.
 

@@ -19,6 +19,7 @@ from lab.hardware import (
     Roofline,
     benchmark_matmul_kernels,
     blocked_matmul,
+    cost_per_1m_tokens,
     hardware_profile,
     hardware_profile_to_dict,
     matmul_bytes_moved,
@@ -368,4 +369,51 @@ def test_m26_artifact_is_well_formed():
         assert isinstance(d["measured_speedup"], float)
         assert isinstance(d["threshold"], float)
         assert d["threshold"] > 1.0
+
+
+# -- EN-3: cost transparency ----------------------------------------------------
+
+# Measured decode throughput on this runner (docs/PERFORMANCE.md):
+# 185.40 tokens/s from 32 autoregressive steps, block_size=16.
+# Example runner rate: $0.10/min -- clearly an example, not a cost claim.
+_EN3_MEASURED_TOK_PER_S = 185.40
+_EN3_EXAMPLE_RATE_DOLLAR_PER_MIN = 0.10
+
+
+def test_cost_per_1m_tokens_formula():
+    """EN-3: cost per 1M tokens = runner $/min × measured minutes per token × 1e6.
+
+    Verifies the calculation formula using the measured decode throughput on
+    this runner and an example runner rate.  The cost figure itself is an
+    example, not a claim; the formula and the measured throughput are what is
+    validated.
+    """
+    cost = cost_per_1m_tokens(_EN3_EXAMPLE_RATE_DOLLAR_PER_MIN, _EN3_MEASURED_TOK_PER_S)
+    minutes_per_token = 1.0 / _EN3_MEASURED_TOK_PER_S / 60.0
+    expected = _EN3_EXAMPLE_RATE_DOLLAR_PER_MIN * minutes_per_token * 1e6
+    assert abs(cost - expected) < 1e-9
+    assert cost > 0.0
+
+
+def test_cost_per_1m_tokens_scales_linearly_with_rate():
+    """Doubling the runner rate doubles the cost per 1M tokens."""
+    cost_low = cost_per_1m_tokens(0.05, _EN3_MEASURED_TOK_PER_S)
+    cost_high = cost_per_1m_tokens(0.10, _EN3_MEASURED_TOK_PER_S)
+    assert abs(cost_high - 2 * cost_low) < 1e-9
+
+
+def test_cost_per_1m_tokens_validation():
+    """Invalid inputs raise ValueError."""
+    try:
+        cost_per_1m_tokens(-1.0, 100.0)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("negative runner rate must raise ValueError")
+    try:
+        cost_per_1m_tokens(0.10, 0.0)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("zero tokens/sec must raise ValueError")
 
