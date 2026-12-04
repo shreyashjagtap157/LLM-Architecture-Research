@@ -19,6 +19,7 @@ import torch
 import torch.nn as nn
 
 from lab.train.run import payload_sha256
+from lab.telemetry import Telemetry, record_event, timed
 
 
 def save_checkpoint(
@@ -28,6 +29,7 @@ def save_checkpoint(
     step: int,
     val_loss: float,
     config_sha256: str = "",
+    telemetry: Optional[Telemetry] = None,
 ) -> str:
     """Save model weights with a SHA-256 sidecar manifest.
 
@@ -52,10 +54,24 @@ def save_checkpoint(
         "weights_sha256": weights_hash,
     }
 
-    torch.save(state, destination)
-    manifest_path = destination.with_suffix(destination.suffix + ".sha256")
-    manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True), encoding="utf-8")
+    with timed(telemetry, "lab.train.checkpoint.save", labels={"step": str(step)}):
+        torch.save(state, destination)
+        manifest_path = destination.with_suffix(destination.suffix + ".sha256")
+        manifest_path.write_text(
+            json.dumps(manifest, indent=2, sort_keys=True), encoding="utf-8"
+        )
 
+    record_event(
+        telemetry,
+        "lab.train.checkpoint.save",
+        fields={
+            "step": step,
+            "val_loss": val_loss,
+            "config_sha256": config_sha256,
+            "weights_sha256": weights_hash,
+            "path": str(destination),
+        },
+    )
     return weights_hash
 
 
@@ -83,6 +99,7 @@ def load_checkpoint(
     path: str | Path,
     *,
     fallback: Optional[str | Path] = None,
+    telemetry: Optional[Telemetry] = None,
 ) -> Dict[str, Any]:
     """Load model weights from a checkpoint, verifying SHA-256 first.
 
@@ -95,36 +112,90 @@ def load_checkpoint(
     destination = Path(path)
     last_error: Optional[Exception] = None
 
-    try:
-        manifest = _load_manifest(destination)
-    except FileNotFoundError:
-        # No sidecar manifest: propagate directly so callers can distinguish
-        # "no manifest" from "corrupt payload".
-        raise
-    expected_hash = str(manifest["weights_sha256"])
-    try:
-        state = _verify_payload(destination, expected_hash)
-    except Exception as exc:  # noqa: BLE001 — corrupt payload triggers fallback
-        last_error = exc
-    else:
-        model.load_state_dict(state)
-        return manifest
+    record_event(
+        telemetry,
+        "lab.train.checkpoint.load.start",
+        fields={"path": str(destination), "fallback": str(fallback) if fallback else None},
+    )
 
-    if fallback is not None:
-        fallback_path = Path(fallback)
+    with timed(telemetry, "lab.train.checkpoint.load"):
         try:
-            manifest = _load_manifest(fallback_path)
+            manifest = _load_manifest(destination)
         except FileNotFoundError:
+            # No sidecar manifest: propagate directly so callers can distinguish
+            # "no manifest" from "corrupt payload".
+            record_event(
+                telemetry,
+                "lab.train.checkpoint.load.failure",
+                fields={"path": str(destination), "reason": "no_manifest"},
+                error_code="ERR_NO_MANIFEST",
+            )
             raise
         expected_hash = str(manifest["weights_sha256"])
         try:
-            state = _verify_payload(fallback_path, expected_hash)
-        except Exception as fallback_exc:  # noqa: BLE001
-            raise ValueError(
-                f"failed to load checkpoint {destination}: {last_error}; "
-                f"fallback {fallback_path} also failed: {fallback_exc}"
-            ) from fallback_exc
-        model.load_state_dict(state)
-        return manifest
+            state = _verify_payload(destination, expected_hash)
+        except Exception as exc:  # noqa: BLE001 — corrupt payload triggers fallback
+            last_error = exc
+        else:
+            model.load_state_dict(state)
+            record_event(
+                telemetry,
+                "lab.train.checkpoint.load",
+                fields={
+                    "path": str(destination),
+                    "step": manifest.get("step"),
+                    "weights_sha256": expected_hash,
+                },
+            )
+            return manifest
 
-    raise ValueError(f"failed to load checkpoint {destination}: {last_error}") from last_error
+        if fallback is not None:
+            fallback_path = Path(fallback)
+            try:
+                manifest = _load_manifest(fallback_path)
+            except FileNotFoundError:
+                record_event(
+                    telemetry,
+                    "lab.train.checkpoint.load.failure",
+                    fields={"fallback": str(fallback_path), "reason": "no_manifest"},
+                    error_code="ERR_NO_MANIFEST",
+                )
+                raise
+            expected_hash = str(manifest["weights_sha256"])
+            try:
+                state = _verify_payload(fallback_path, expected_hash)
+            except Exception as fallback_exc:  # noqa: BLE001
+                record_event(
+                    telemetry,
+                    "lab.train.checkpoint.load.failure",
+                    fields={
+                        "path": str(destination),
+                        "fallback": str(fallback_path),
+                        "reason": "both_failed",
+                    },
+                    error_code="ERR_LOAD_FAILED",
+                )
+                raise ValueError(
+                    f"failed to load checkpoint {destination}: {last_error}; "
+                    f"fallback {fallback_path} also failed: {fallback_exc}"
+                ) from fallback_exc
+            model.load_state_dict(state)
+            record_event(
+                telemetry,
+                "lab.train.checkpoint.load",
+                fields={
+                    "path": str(fallback_path),
+                    "step": manifest.get("step"),
+                    "weights_sha256": expected_hash,
+                    "used_fallback": True,
+                },
+            )
+            return manifest
+
+        record_event(
+            telemetry,
+            "lab.train.checkpoint.load.failure",
+            fields={"path": str(destination), "reason": "hash_mismatch_or_corrupt"},
+            error_code="ERR_LOAD_FAILED",
+        )
+        raise ValueError(f"failed to load checkpoint {destination}: {last_error}") from last_error

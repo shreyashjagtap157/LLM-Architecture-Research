@@ -7,6 +7,9 @@ measurement so results do not depend on runner speed or thread count.
 
 from __future__ import annotations
 
+import json
+import sys
+
 import torch
 
 from lab.hardware import (
@@ -16,6 +19,8 @@ from lab.hardware import (
     Roofline,
     benchmark_matmul_kernels,
     blocked_matmul,
+    hardware_profile,
+    hardware_profile_to_dict,
     matmul_bytes_moved,
     matmul_flops,
     measure_matmul,
@@ -252,3 +257,54 @@ def test_benchmark_matmul_kernels_runs_on_real_timing():
     assert res.gflops_baseline > 0
     assert res.gflops_specialized > 0
     assert isinstance(res.adopted, bool)
+
+
+# -- hardware profile ---------------------------------------------------------
+
+
+def test_hardware_profile_fields_are_sensible():
+    profile = hardware_profile(measure_matmul=False)
+    d = hardware_profile_to_dict(profile)
+
+    assert d["python_version"] == sys.version.split()[0]
+    assert d["torch_version"] == torch.__version__
+    assert d["platform"]
+    assert d["device_type"] == "cpu"
+    assert d["cuda_available"] is False
+    assert d["cuda_device_count"] == 0
+    assert d["cuda_device_name"] is None
+    assert d["measured"] is True
+    assert isinstance(d["torch_threads"], int)
+    assert d["torch_threads"] >= 1
+
+    # Storage fields are measured for the cwd.
+    assert d["storage_path"] == "."
+    assert d["storage_total_bytes"] is not None
+    assert d["storage_total_bytes"] > 0
+    assert d["storage_free_bytes"] is not None
+    assert d["storage_free_bytes"] >= 0
+
+
+def test_hardware_profile_reports_cuda_unavailable_on_cpu_runner():
+    profile = hardware_profile(measure_matmul=False)
+    assert profile.device_type == "cpu"
+    assert profile.cuda_available is False
+    assert profile.cuda_device_count == 0
+
+
+def test_hardware_profile_serialisation_is_json_friendly():
+    import json
+
+    profile = hardware_profile(measure_matmul=False)
+    payload = json.dumps(hardware_profile_to_dict(profile), default=str)
+    assert "cpu" in payload
+    assert "torch" in payload
+
+
+def test_hardware_profile_does_not_crash_when_matmul_fails(monkeypatch):
+    def boom(*args, **kwargs):
+        raise RuntimeError("matmul timing failed")
+
+    monkeypatch.setattr("lab.hardware.measure_matmul", boom)
+    profile = hardware_profile(measure_matmul=True)
+    assert profile.measured is True

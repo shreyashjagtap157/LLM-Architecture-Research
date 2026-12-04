@@ -23,6 +23,7 @@ from lab.config import LabConfig
 from lab.data.synthetic import SyntheticCorpus
 from lab.train.checkpoint import save_checkpoint, load_checkpoint
 from lab.train.run import evaluate, payload_sha256, set_determinism, sha256_bytes
+from lab.telemetry import Telemetry, record_event, timed
 
 
 def _rng_state(generator: torch.Generator) -> Dict[str, Any]:
@@ -58,32 +59,14 @@ def train_with_checkpoints(
     output: str | Path,
     checkpoint_every: int = 10,
     checkpoint_dir: Optional[str | Path] = None,
+    telemetry: Optional[Telemetry] = None,
 ) -> dict:
-    """Train with periodic checkpoint saves for crash recovery.
-
-    Saves a checkpoint (model + optimizer state + RNG + step + curve) every
-    ``checkpoint_every`` steps. On a fresh run, checkpoints accumulate. If a
-    previous checkpoint exists for this run, training resumes from the latest
-    verified checkpoint, losing at most one checkpoint interval of progress.
-
-    Args:
-        config: experiment configuration.
-        model: model to train (weights are mutated in place).
-        corpus: synthetic corpus.
-        seed: training seed.
-        output: path to write the final run record JSON.
-        checkpoint_every: steps between checkpoint saves (default 10).
-        checkpoint_dir: directory for checkpoints (default: same dir as output).
-
-    Returns:
-        The final run record (same shape as ``train_run``).
-    """
+    """Train with periodic checkpoint saves for crash recovery."""
     destination = Path(output)
     destination.parent.mkdir(parents=True, exist_ok=True)
     ckpt_dir = Path(checkpoint_dir) if checkpoint_dir else destination.parent
     ckpt_dir.mkdir(parents=True, exist_ok=True)
 
-    # Checkpoint path is derived from output path so multiple runs don't collide.
     ckpt_path = ckpt_dir / (destination.stem + "_checkpoint.pt")
 
     block_size = int(config.model.get("block_size", 128))
@@ -108,99 +91,155 @@ def train_with_checkpoints(
     start_step = 1
     curve: list[Dict[str, float]] = []
 
-    # Try to resume from an existing checkpoint.
-    if ckpt_path.exists():
-        try:
-            manifest = load_checkpoint(model, ckpt_path)
-            start_step = int(manifest.get("step", 0)) + 1
-            # Restore the logged curve from the checkpoint sidecar.
-            curve_path = ckpt_dir / (destination.stem + "_curve.json")
-            if curve_path.exists():
-                curve = json.loads(curve_path.read_text(encoding="utf-8"))
-            else:
-                curve = []
-            # Restore optimizer state from the checkpoint sidecar.
-            opt_state_path = ckpt_dir / (destination.stem + "_optimizer.pt")
-            if opt_state_path.exists():
-                opt_state = torch.load(opt_state_path, map_location="cpu", weights_only=True)
-                optimizer.load_state_dict(opt_state)
-            # Restore RNG state so the resumed batches match an uninterrupted run.
-            rng_state_path = ckpt_dir / (destination.stem + "_rng.pt")
-            if rng_state_path.exists():
-                rng_state = torch.load(rng_state_path, map_location="cpu", weights_only=True)
-                _restore_rng(rng_state, generator)
-        except Exception:
-            # Checkpoint is corrupt or unreadable: start fresh, losing at most
-            # one checkpoint interval of progress.
-            start_step = 1
-            curve = []
-
-    model.train()
-    started = time.time()
-    for step in range(start_step, max_steps + 1):
-        x, y = _batch(train_ids, block_size, batch_size, generator)
-        _, loss = model(x, y)
-        optimizer.zero_grad(set_to_none=True)
-        loss.backward()
-        torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
-        optimizer.step()
-
-        if step == 1 or step % log_every == 0:
-            curve.append({"step": step, "train_loss": float(loss.item())})
-
-        # Periodic checkpoint: save model, optimizer, RNG, step, curve.
-        if step % checkpoint_every == 0:
-            save_checkpoint(
-                model,
-                ckpt_path,
-                step=step,
-                val_loss=curve[-1]["train_loss"] if curve else 0.0,
-                config_sha256=config.sha256(),
-            )
-            torch.save(
-                optimizer.state_dict(),
-                ckpt_dir / (destination.stem + "_optimizer.pt"),
-            )
-            torch.save(
-                _rng_state(generator),
-                ckpt_dir / (destination.stem + "_rng.pt"),
-            )
-            # Persist curve with the checkpoint via a sidecar JSON.
-            curve_path = ckpt_dir / (destination.stem + "_curve.json")
-            curve_path.write_text(json.dumps(curve, indent=2), encoding="utf-8")
-
-    val_loss = evaluate(
-        model, val_ids, block_size, batch_size, eval_batches, seed
+    record_event(
+        telemetry,
+        "lab.train.run.start",
+        fields={
+            "experiment": config.name,
+            "seed": seed,
+            "config_sha256": config.sha256(),
+            "block_size": block_size,
+            "resume_mode": "checkpoints",
+        },
     )
 
-    dataset_fingerprint_json = json.dumps(
-        corpus.fingerprint, sort_keys=True, separators=(",", ":")
-    ).encode("utf-8")
+    try:
+        # Try to resume from an existing checkpoint.
+        if ckpt_path.exists():
+            try:
+                manifest = load_checkpoint(model, ckpt_path, telemetry=telemetry)
+                start_step = int(manifest.get("step", 0)) + 1
+                curve_path = ckpt_dir / (destination.stem + "_curve.json")
+                if curve_path.exists():
+                    curve = json.loads(curve_path.read_text(encoding="utf-8"))
+                else:
+                    curve = []
+                opt_state_path = ckpt_dir / (destination.stem + "_optimizer.pt")
+                if opt_state_path.exists():
+                    opt_state = torch.load(opt_state_path, map_location="cpu", weights_only=True)
+                    optimizer.load_state_dict(opt_state)
+                rng_state_path = ckpt_dir / (destination.stem + "_rng.pt")
+                if rng_state_path.exists():
+                    rng_state = torch.load(rng_state_path, map_location="cpu", weights_only=True)
+                    _restore_rng(rng_state, generator)
+                record_event(
+                    telemetry,
+                    "lab.train.run.resumed",
+                    fields={"start_step": start_step, "curve_points": len(curve)},
+                )
+            except Exception:
+                # Checkpoint is corrupt or unreadable: start fresh, losing at most
+                # one checkpoint interval of progress.
+                record_event(
+                    telemetry,
+                    "lab.train.run.resume_failed",
+                    fields={"path": str(ckpt_path), "reason": "corrupt_or_unreadable"},
+                    error_code="ERR_RESUME_FAILED",
+                )
+                start_step = 1
+                curve = []
 
-    record: Dict[str, Any] = {
-        "experiment": config.name,
-        "seed": int(seed),
-        "config": config.to_dict(),
-        "config_sha256": config.sha256(),
-        "dataset": corpus.fingerprint,
-        "dataset_manifest_sha256": sha256_bytes(dataset_fingerprint_json),
-        "params": model.num_params(),
-        "active_params": getattr(model, "num_active_params", model.num_params)(),
-        "curve": curve,
-        "val_loss": val_loss,
-        "weights_sha256": payload_sha256(model.state_dict()),
-        "wall_clock_seconds": round(time.time() - started, 3),
-        "environment": {
-            "python": sys.version.split()[0],
-            "torch": torch.__version__,
-            "platform": platform.platform(),
-            "threads": torch.get_num_threads(),
-            "git_sha": os.environ.get("GITHUB_SHA", ""),
-            "run_url": "",
+        model.train()
+        started = time.time()
+        for step in range(start_step, max_steps + 1):
+            x, y = _batch(train_ids, block_size, batch_size, generator)
+            _, loss = model(x, y)
+            optimizer.zero_grad(set_to_none=True)
+            loss.backward()
+
+            grad_norm_before = torch.nn.utils.clip_grad_norm_(
+                model.parameters(), grad_clip
+            )
+            optimizer.step()
+
+            if step == 1 or step % log_every == 0:
+                curve.append({"step": step, "train_loss": float(loss.item())})
+                record_event(
+                    telemetry,
+                    "lab.train.step",
+                    fields={
+                        "step": step,
+                        "train_loss": float(loss.item()),
+                        "grad_norm_before": float(grad_norm_before),
+                        "grad_clip": grad_clip,
+                    },
+                )
+
+            # Periodic checkpoint: save model, optimizer, RNG, step, curve.
+            if step % checkpoint_every == 0:
+                save_checkpoint(
+                    model,
+                    ckpt_path,
+                    step=step,
+                    val_loss=curve[-1]["train_loss"] if curve else 0.0,
+                    config_sha256=config.sha256(),
+                    telemetry=telemetry,
+                )
+                torch.save(
+                    optimizer.state_dict(),
+                    ckpt_dir / (destination.stem + "_optimizer.pt"),
+                )
+                torch.save(
+                    _rng_state(generator),
+                    ckpt_dir / (destination.stem + "_rng.pt"),
+                )
+                # Persist curve with the checkpoint via a sidecar JSON.
+                curve_path = ckpt_dir / (destination.stem + "_curve.json")
+                curve_path.write_text(json.dumps(curve, indent=2), encoding="utf-8")
+
+        val_loss = evaluate(
+            model, val_ids, block_size, batch_size, eval_batches, seed, telemetry=telemetry
+        )
+
+        dataset_fingerprint_json = json.dumps(
+            corpus.fingerprint, sort_keys=True, separators=(",", ":")
+        ).encode("utf-8")
+
+        record: Dict[str, Any] = {
+            "experiment": config.name,
+            "seed": int(seed),
+            "config": config.to_dict(),
+            "config_sha256": config.sha256(),
+            "dataset": corpus.fingerprint,
+            "dataset_manifest_sha256": sha256_bytes(dataset_fingerprint_json),
+            "params": model.num_params(),
+            "active_params": getattr(model, "num_active_params", model.num_params)(),
+            "curve": curve,
+            "val_loss": val_loss,
+            "weights_sha256": payload_sha256(model.state_dict()),
+            "wall_clock_seconds": round(time.time() - started, 3),
+            "environment": {
+                "python": sys.version.split()[0],
+                "torch": torch.__version__,
+                "platform": platform.platform(),
+                "threads": torch.get_num_threads(),
+                "git_sha": os.environ.get("GITHUB_SHA", ""),
+                "run_url": "",
+            },
+            "resumed": start_step > 1,
+            "checkpoint_interval": checkpoint_every,
+        }
+    except Exception as exc:  # noqa: BLE001 — emit failure event, then re-raise
+        record_event(
+            telemetry,
+            "lab.train.run.failure",
+            fields={"experiment": config.name, "seed": seed},
+            error=exc,
+            error_code="ERR_TRAIN_FAILED",
+        )
+        raise
+
+    record_event(
+        telemetry,
+        "lab.train.run.end",
+        fields={
+            "experiment": config.name,
+            "seed": seed,
+            "val_loss": record["val_loss"],
+            "wall_clock_seconds": record["wall_clock_seconds"],
+            "resumed": record["resumed"],
         },
-        "resumed": start_step > 1,
-        "checkpoint_interval": checkpoint_every,
-    }
+    )
     destination.write_text(
         json.dumps(record, indent=2, sort_keys=True), encoding="utf-8"
     )

@@ -8,9 +8,12 @@ materialized.
 
 from __future__ import annotations
 
+import json
+
 from lab.config import LabConfig
 from lab.data.synthetic import repeating_pattern_corpus
 from lab.experiment import run_experiment
+from lab.telemetry import Telemetry
 
 
 def _config(corpus, seed: int = 0, name: str = "lab-exp-test") -> LabConfig:
@@ -108,3 +111,35 @@ def test_run_experiment_rejects_empty_seeds():
         pass
     else:
         raise AssertionError("single distinct seed must raise ValueError")
+
+
+def test_run_experiment_emits_telemetry_events(tmp_path):
+    corpus = repeating_pattern_corpus(seed=0, length=2000)
+    config = _config(corpus)
+    tel = Telemetry(stdout=False, file_path=str(tmp_path / "telemetry.jsonl"))
+    result = run_experiment(
+        config,
+        corpus=corpus,
+        seeds=[0, 0, 1],
+        output_dir=str(tmp_path / "runs"),
+        registry_path=str(tmp_path / "registry.jsonl"),
+        telemetry=tel,
+    )
+    tel.flush()
+
+    events = [
+        json.loads(line)["event"]
+        for line in (tmp_path / "telemetry.jsonl").read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+
+    assert "lab.experiment.start" in events
+    assert "lab.experiment.aggregate" in events
+    assert "lab.experiment.verdict" in events
+    assert "lab.experiment.registry_row" in events
+    assert "lab.experiment.end" in events
+
+    # Per-seed run contexts delegate to train_run events.
+    assert "lab.train.run.start" in events
+    assert "lab.train.run.end" in events
+    assert result["registry_chain_valid"] is True

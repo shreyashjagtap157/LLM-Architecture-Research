@@ -15,6 +15,9 @@ No claim of real speedup is made — every gain must be measured on the runner.
 
 from __future__ import annotations
 
+import os
+import shutil
+import sys
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional
 
@@ -341,3 +344,201 @@ def benchmark_matmul_kernels(
         gflops_baseline=baseline["gflops"],
         gflops_specialized=specialized["gflops"],
     )
+
+
+# -- hardware / resource profiling for EN-4 observability ---------------------
+
+
+@dataclass(frozen=True)
+class HardwareProfile:
+    """A snapshot of the available hardware and resource envelope.
+
+    Every field is either measured on the runner or explicitly marked
+    unavailable.  Nothing is fabricated: a metric that cannot be measured
+    (e.g. GPU utilisation on a CPU-only runner) is reported as ``None``.
+    """
+
+    # Identification
+    python_version: str
+    torch_version: str
+    numpy_version: str
+    platform: str
+    device_type: str  # "cpu" or "cuda"
+
+    # CPU / memory / storage
+    cpu_count_logical: Optional[int]
+    cpu_count_physical: Optional[int]
+    total_ram_bytes: Optional[int]
+    available_ram_bytes: Optional[int]
+    torch_threads: int
+
+    # Accelerator
+    cuda_available: bool
+    cuda_device_count: int
+    cuda_device_name: Optional[str]
+    cuda_memory_total_bytes: Optional[int]
+    cuda_memory_reserved_bytes: Optional[int]
+    cuda_memory_allocated_bytes: Optional[int]
+
+    # Storage
+    storage_path: str
+    storage_total_bytes: Optional[int]
+    storage_free_bytes: Optional[int]
+
+    # Source of truth
+    measured: bool = True
+
+
+def _readable_bytes(path: str) -> Optional[int]:
+    """Return free/total bytes for ``path`` via shutil.disk_usage, or None."""
+    try:
+        usage = shutil.disk_usage(path)
+        return usage
+    except OSError:
+        return None
+
+
+def _ram_bytes() -> Optional[int]:
+    """Return total physical RAM bytes, or None if psutil is unavailable."""
+    try:
+        import psutil
+
+        return int(psutil.virtual_memory().total)
+    except Exception:
+        return None
+
+
+def _available_ram_bytes() -> Optional[int]:
+    """Return currently available physical RAM bytes, or None if unavailable."""
+    try:
+        import psutil
+
+        return int(psutil.virtual_memory().available)
+    except Exception:
+        return None
+
+
+def hardware_profile(
+    storage_path: str = ".",
+    *,
+    measure_matmul: bool = True,
+) -> HardwareProfile:
+    """Profile the current runner's CPU, memory, storage and accelerator.
+
+    Returns a :class:`HardwareProfile`.  All fields are measured where possible;
+    fields that cannot be measured on this runner are ``None`` (never fabricated).
+    Optionally runs a small matmul timing so the profile is tied to measured
+    hardware behaviour rather than assumed specs.
+    """
+    if measure_matmul:
+        try:
+            measure_matmul(
+                naive_matmul,
+                torch.randn(32, 32),
+                torch.randn(32, 32),
+                repeats=2,
+            )
+        except Exception:  # pragma: no cover - profiling must never crash execution
+            pass
+
+    device_type = "cuda" if torch.cuda.is_available() else "cpu"
+    cuda_device_count = 0
+    cuda_device_name: Optional[str] = None
+    cuda_memory_total_bytes: Optional[int] = None
+    cuda_memory_reserved_bytes: Optional[int] = None
+    cuda_memory_allocated_bytes: Optional[int] = None
+
+    if torch.cuda.is_available():
+        cuda_device_count = int(torch.cuda.device_count())
+        try:
+            cuda_device_name = torch.cuda.get_device_name(0)
+        except Exception:
+            cuda_device_name = None
+        try:
+            cuda_memory_total_bytes = int(torch.cuda.get_device_properties(0).total_memory)
+        except Exception:
+            cuda_memory_total_bytes = None
+        try:
+            cuda_memory_reserved_bytes = int(torch.cuda.memory_reserved(0))
+        except Exception:
+            cuda_memory_reserved_bytes = None
+        try:
+            cuda_memory_allocated_bytes = int(torch.cuda.memory_allocated(0))
+        except Exception:
+            cuda_memory_allocated_bytes = None
+
+    storage = _readable_bytes(storage_path)
+
+    return HardwareProfile(
+        python_version=sys.version.split()[0],
+        torch_version=torch.__version__,
+        numpy_version=None
+        if "numpy" not in sys.modules
+        else getattr(__import__("numpy"), "__version__", None),
+        platform=platform_platform(),
+        device_type=device_type,
+        cpu_count_logical=_cpu_count_logical(),
+        cpu_count_physical=_cpu_count_physical(),
+        total_ram_bytes=_ram_bytes(),
+        available_ram_bytes=_available_ram_bytes(),
+        torch_threads=int(torch.get_num_threads()),
+        cuda_available=bool(torch.cuda.is_available()),
+        cuda_device_count=cuda_device_count,
+        cuda_device_name=cuda_device_name,
+        cuda_memory_total_bytes=cuda_memory_total_bytes,
+        cuda_memory_reserved_bytes=cuda_memory_reserved_bytes,
+        cuda_memory_allocated_bytes=cuda_memory_allocated_bytes,
+        storage_path=storage_path,
+        storage_total_bytes=storage.total if storage else None,
+        storage_free_bytes=storage.free if storage else None,
+        measured=True,
+    )
+
+
+def platform_platform() -> str:
+    """Wrapper around platform.platform so it can be monkeypatched in tests."""
+    import platform
+
+    return platform.platform()
+
+
+def _cpu_count_logical() -> Optional[int]:
+    try:
+        return os.cpu_count()
+    except Exception:
+        return None
+
+
+def _cpu_count_physical() -> Optional[int]:
+    try:
+        import psutil
+
+        return psutil.cpu_count(logical=False)
+    except Exception:
+        return None
+
+
+def hardware_profile_to_dict(profile: HardwareProfile) -> Dict[str, Any]:
+    """Serialise a HardwareProfile to a plain dict for logging/SBOM use."""
+    return {
+        "python_version": profile.python_version,
+        "torch_version": profile.torch_version,
+        "numpy_version": profile.numpy_version,
+        "platform": profile.platform,
+        "device_type": profile.device_type,
+        "cpu_count_logical": profile.cpu_count_logical,
+        "cpu_count_physical": profile.cpu_count_physical,
+        "total_ram_bytes": profile.total_ram_bytes,
+        "available_ram_bytes": profile.available_ram_bytes,
+        "torch_threads": profile.torch_threads,
+        "cuda_available": profile.cuda_available,
+        "cuda_device_count": profile.cuda_device_count,
+        "cuda_device_name": profile.cuda_device_name,
+        "cuda_memory_total_bytes": profile.cuda_memory_total_bytes,
+        "cuda_memory_reserved_bytes": profile.cuda_memory_reserved_bytes,
+        "cuda_memory_allocated_bytes": profile.cuda_memory_allocated_bytes,
+        "storage_path": profile.storage_path,
+        "storage_total_bytes": profile.storage_total_bytes,
+        "storage_free_bytes": profile.storage_free_bytes,
+        "measured": profile.measured,
+    }

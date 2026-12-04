@@ -32,6 +32,7 @@ from lab.config import LabConfig
 from lab.data.synthetic import SyntheticCorpus
 from lab.eval import aggregate, sealed_fingerprint
 from lab.registry import append_row, build_gate_row, verify_chain
+from lab.telemetry import Telemetry, record_event, timed, telemetry_context
 from lab.train.run import train_run
 from lab.train.verify import verify
 
@@ -56,6 +57,7 @@ def run_experiment(
     controls: Optional[List[str]] = None,
     gate: str = "lab_reproducibility",
     experiment_id: Optional[str] = None,
+    telemetry: Optional[Telemetry] = None,
 ) -> Dict[str, Any]:
     """Run one reproducible experiment across multiple seeds.
 
@@ -116,21 +118,54 @@ def run_experiment(
     config_sha256 = config.sha256()
     experiment_id = experiment_id or config.name
 
+    record_event(
+        telemetry,
+        "lab.experiment.start",
+        fields={
+            "experiment_id": experiment_id,
+            "config_name": config.name,
+            "config_sha256": config_sha256,
+            "seeds": list(seeds),
+            "dataset_name": corpus.kind,
+            "gate": gate,
+        },
+    )
+
     # -- one training run per seed -------------------------------------------
     run_records: List[Dict[str, Any]] = []
     for seed in seeds:
-        model = model_factory(seed)
-        record = train_run(
-            config=config,
-            model=model,
-            corpus=corpus,
-            seed=seed,
-            output=output / f"seed_{seed}.json",
-        )
-        run_records.append(record)
+        with telemetry_context(
+            run_id=f"{experiment_id}:seed={seed}",
+            experiment_id=experiment_id,
+            component="lab.experiment",
+            session_id=config.name,
+        ):
+            model = model_factory(seed)
+            record = train_run(
+                config=config,
+                model=model,
+                corpus=corpus,
+                seed=seed,
+                output=output / f"seed_{seed}.json",
+                telemetry=telemetry,
+            )
+            run_records.append(record)
 
     # -- aggregate across seeds (mean, std, CI95) ---------------------------
     agg = aggregate(run_records)
+
+    record_event(
+        telemetry,
+        "lab.experiment.aggregate",
+        fields={
+            "experiment_id": experiment_id,
+            "n_seeds": len(run_records),
+            "val_loss_mean": agg.get("val_loss", {}).get("mean"),
+            "val_loss_std": agg.get("val_loss", {}).get("std"),
+            "ci95_lo": agg.get("val_loss", {}).get("ci95_lo"),
+            "ci95_hi": agg.get("val_loss", {}).get("ci95_hi"),
+        },
+    )
 
     # -- sealed fingerprint of the key metrics -------------------------------
     fingerprint = sealed_fingerprint(run_records[0])
@@ -148,6 +183,18 @@ def run_experiment(
         a1, a2 = run_records[idx_repeated[0]], run_records[idx_repeated[1]]
         b = run_records[seeds.index(different)]
         verdict = verify(a1, a2, b)
+
+    record_event(
+        telemetry,
+        "lab.experiment.verdict",
+        fields={
+            "experiment_id": experiment_id,
+            "gate": gate,
+            "passed": bool(verdict.get("passed")),
+            "failure_mode": verdict.get("failure_mode"),
+            "max_abs_curve_diff": verdict.get("max_abs_curve_diff"),
+        },
+    )
 
     # -- registry row (append-only, tamper-evident chain) --------------------
     # Compute prev_sha256 from the actual registry path so the chain links
@@ -183,13 +230,36 @@ def run_experiment(
     row["results"]["mean_delta"] = verdict.get("max_abs_curve_diff")
     append_row(row, registry_path)
 
+    chain = verify_chain(registry_path)
+
+    record_event(
+        telemetry,
+        "lab.experiment.registry_row",
+        fields={
+            "experiment_id": experiment_id,
+            "gate": gate,
+            "registry_path": registry_path,
+            "chain_valid": chain["valid"],
+        },
+    )
+
     # -- write aggregate + fingerprint to disk -------------------------------
     (output / "aggregate.json").write_text(
         json.dumps(agg, indent=2, sort_keys=True), encoding="utf-8"
     )
     (output / "fingerprint.txt").write_text(fingerprint + "\n", encoding="utf-8")
 
-    chain = verify_chain(registry_path)
+    record_event(
+        telemetry,
+        "lab.experiment.end",
+        fields={
+            "experiment_id": experiment_id,
+            "gate": gate,
+            "n_runs": len(run_records),
+            "registry_chain_valid": chain["valid"],
+            "fingerprint": fingerprint,
+        },
+    )
 
     return {
         "run_records": run_records,

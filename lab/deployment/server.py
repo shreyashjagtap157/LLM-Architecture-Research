@@ -9,15 +9,21 @@ The server is in-memory and offline: it performs no network I/O, downloads no
 weights, and is fully deterministic for fixed model weights, prompt, and
 sampling settings. Suitable for unit-testing a deployment contract without a
 deployment target.
+
+Emits EN-4 observability events and records inference metrics when a
+``lab.telemetry.Telemetry`` instance is supplied.
 """
 
 from __future__ import annotations
 
-from typing import Any, Dict
+import hashlib
+import time
+from typing import Any, Dict, Optional
 
 import torch
 
 from lab.deployment.contract import InferenceRequest, InferenceResponse, SCHEMA_VERSION
+from lab.telemetry import Telemetry, record_event, timed
 
 
 class ContractVersionError(ValueError):
@@ -39,6 +45,14 @@ class LocalInferenceServer:
         self.model = model
         self.schema_version = schema_version
         self.model.eval()
+        self.telemetry: Optional[Telemetry] = None
+        self._requests_total = 0
+        self._failures_total = 0
+        self._init_seconds: Optional[float] = None
+
+    def set_telemetry(self, telemetry: Optional[Telemetry]) -> None:
+        """Attach an optional telemetry emitter for inference observability."""
+        self.telemetry = telemetry
 
     def predict(self, request: InferenceRequest) -> InferenceResponse:
         """Run one deterministic inference request and return the response.
@@ -46,8 +60,37 @@ class LocalInferenceServer:
         Rejects requests whose ``version`` does not match the server's
         ``schema_version`` (a breaking contract change must be explicitly
         adopted by the client).
+
+        Emits ``lab.deployment.request.*`` events and records request/latency/
+        token metrics when telemetry is attached.
         """
+        self._requests_total += 1
+        start = time.perf_counter()
+
+        record_event(
+            self.telemetry,
+            "lab.deployment.request.start",
+            fields={
+                "model_id": request.model_id,
+                "prompt_len": len(request.prompt_ids),
+                "max_new_tokens": request.max_new_tokens,
+                "version": request.version,
+            },
+        )
+
         if request.version != self.schema_version:
+            self._failures_total += 1
+            record_event(
+                self.telemetry,
+                "lab.deployment.request.failure",
+                fields={
+                    "model_id": request.model_id,
+                    "reason": "version_mismatch",
+                    "request_version": request.version,
+                    "schema_version": self.schema_version,
+                },
+                error_code="ERR_CONTRACT_VERSION_MISMATCH",
+            )
             raise ContractVersionError(
                 f"request version {request.version!r} does not match server "
                 f"schema version {self.schema_version!r}; regenerate the client "
@@ -58,16 +101,30 @@ class LocalInferenceServer:
         idx = torch.tensor([prompt_ids], dtype=torch.long)
 
         with torch.no_grad():
-            generated = self.model.generate(
-                idx, max_new_tokens=int(request.max_new_tokens), temperature=float(request.temperature)
-            )
-            completion_ids = generated[0][len(prompt_ids):].tolist()
+            with timed(self.telemetry, "lab.deployment.generate"):
+                generated = self.model.generate(
+                    idx, max_new_tokens=int(request.max_new_tokens), temperature=float(request.temperature)
+                )
+                completion_ids = generated[0][len(prompt_ids):].tolist()
 
-            # Hash the final-position logits so the response fingerprint moves
-            # with any change in weights or the generation path.
-            logits, _ = self.model(generated)
-            final_logits = logits[0, -1, :].detach().cpu().contiguous()
-            logits_sha256 = _hash_tensor(final_logits)
+                # Hash the final-position logits so the response fingerprint moves
+                # with any change in weights or the generation path.
+                logits, _ = self.model(generated)
+                final_logits = logits[0, -1, :].detach().cpu().contiguous()
+                logits_sha256 = _hash_tensor(final_logits)
+
+        elapsed = time.perf_counter() - start
+        record_event(
+            self.telemetry,
+            "lab.deployment.request.end",
+            fields={
+                "model_id": request.model_id,
+                "prompt_len": len(prompt_ids),
+                "generated_len": len(completion_ids),
+                "elapsed_seconds": round(elapsed, 6),
+                "version": request.version,
+            },
+        )
 
         return InferenceResponse(
             model_id=request.model_id,

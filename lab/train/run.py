@@ -28,6 +28,7 @@ import torch.nn as nn
 
 from lab.config import LabConfig
 from lab.data.synthetic import SyntheticCorpus
+from lab.telemetry import Telemetry, record_event, timed
 
 
 def sha256_bytes(payload: bytes) -> str:
@@ -72,16 +73,32 @@ def evaluate(
     batch_size: int,
     batches: int,
     seed: int,
+    telemetry: Optional[Telemetry] = None,
 ) -> float:
     model.eval()
     generator = torch.Generator().manual_seed(seed)
     total = 0.0
-    for _ in range(batches):
-        x, y = _batch(ids, block_size, batch_size, generator)
-        _, loss = model(x, y)
-        total += float(loss.item())
+
+    record_event(
+        telemetry,
+        "lab.train.eval.start",
+        fields={"batches": batches, "block_size": block_size, "batch_size": batch_size},
+    )
+
+    with timed(telemetry, "lab.train.eval"):
+        for _ in range(batches):
+            x, y = _batch(ids, block_size, batch_size, generator)
+            _, loss = model(x, y)
+            total += float(loss.item())
     model.train()
-    return total / batches
+    mean_loss = total / batches
+
+    record_event(
+        telemetry,
+        "lab.train.eval.end",
+        fields={"val_loss": mean_loss, "batches": batches},
+    )
+    return mean_loss
 
 
 def payload_sha256(state: Dict[str, torch.Tensor]) -> str:
@@ -111,71 +128,127 @@ def train_run(
     seed: int,
     output: str | Path,
     text_path: Optional[str] = None,
+    telemetry: Optional[Telemetry] = None,
 ) -> dict:
     """Train one deterministic run and write its record to ``output``."""
     started = time.time()
-    set_determinism(seed)
 
-    block_size = int(config.model.get("block_size", 128))
-    batch_size = int(config.training.get("batch_size", 8))
-    max_steps = int(config.training.get("max_steps", 100))
-    lr = float(config.training.get("lr", 3e-3))
-    weight_decay = float(config.training.get("weight_decay", 0.01))
-    grad_clip = float(config.training.get("grad_clip", 1.0))
-    log_every = max(1, int(config.training.get("log_every", 10)))
-    eval_batches = int(config.training.get("eval_batches", 10))
-
-    train_ids = torch.tensor(corpus.encode(corpus.train), dtype=torch.long)
-    val_ids = torch.tensor(corpus.encode(corpus.val), dtype=torch.long)
-
-    generator = torch.Generator().manual_seed(seed)
-    optimizer = torch.optim.AdamW(
-        model.parameters(), lr=lr, weight_decay=weight_decay
-    )
-    curve: list[Dict[str, float]] = []
-    model.train()
-    for step in range(1, max_steps + 1):
-        x, y = _batch(train_ids, block_size, batch_size, generator)
-        _, loss = model(x, y)
-        optimizer.zero_grad(set_to_none=True)
-        loss.backward()
-        torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
-        optimizer.step()
-        if step == 1 or step % log_every == 0:
-            curve.append({"step": step, "train_loss": float(loss.item())})
-
-    val_loss = evaluate(
-        model, val_ids, block_size, batch_size, eval_batches, seed
-    )
-
-    record: Dict[str, Any] = {
-        "experiment": config.name,
-        "seed": int(seed),
-        "config": config.to_dict(),
-        "config_sha256": config.sha256(),
-        "dataset": corpus.fingerprint,
-        "dataset_manifest_sha256": sha256_bytes(
-            json.dumps(corpus.fingerprint, sort_keys=True, separators=(",", ":")).encode(
-                "utf-8"
-            )
-        ),
-        "params": model.num_params(),
-        "active_params": getattr(model, "num_active_params", model.num_params)(),
-        "curve": curve,
-        "val_loss": val_loss,
-        "weights_sha256": payload_sha256(model.state_dict()),
-        "wall_clock_seconds": round(time.time() - started, 3),
-        "environment": {
-            "python": sys.version.split()[0],
-            "torch": torch.__version__,
-            "numpy": np.__version__,
-            "platform": platform.platform(),
-            "threads": torch.get_num_threads(),
-            "git_sha": os.environ.get("GITHUB_SHA", ""),
-            "run_url": run_url(),
-            "dependencies": config.dependencies,
+    record_event(
+        telemetry,
+        "lab.train.run.start",
+        fields={
+            "experiment": config.name,
+            "seed": seed,
+            "config_sha256": config.sha256(),
+            "block_size": int(config.model.get("block_size", 128)),
         },
-    }
+    )
+
+    try:
+        set_determinism(seed)
+
+        block_size = int(config.model.get("block_size", 128))
+        batch_size = int(config.training.get("batch_size", 8))
+        max_steps = int(config.training.get("max_steps", 100))
+        lr = float(config.training.get("lr", 3e-3))
+        weight_decay = float(config.training.get("weight_decay", 0.01))
+        grad_clip = float(config.training.get("grad_clip", 1.0))
+        log_every = max(1, int(config.training.get("log_every", 10)))
+        eval_batches = int(config.training.get("eval_batches", 10))
+
+        with timed(telemetry, "lab.train.data.load"):
+            train_ids = torch.tensor(corpus.encode(corpus.train), dtype=torch.long)
+            val_ids = torch.tensor(corpus.encode(corpus.val), dtype=torch.long)
+
+        generator = torch.Generator().manual_seed(seed)
+        optimizer = torch.optim.AdamW(
+            model.parameters(), lr=lr, weight_decay=weight_decay
+        )
+        curve: list[Dict[str, float]] = []
+        model.train()
+
+        for step in range(1, max_steps + 1):
+            x, y = _batch(train_ids, block_size, batch_size, generator)
+            _, loss = model(x, y)
+            optimizer.zero_grad(set_to_none=True)
+            loss.backward()
+
+            grad_norm_before = torch.nn.utils.clip_grad_norm_(
+                model.parameters(), grad_clip
+            )
+            optimizer.step()
+
+            if step == 1 or step % log_every == 0:
+                curve.append({"step": step, "train_loss": float(loss.item())})
+                record_event(
+                    telemetry,
+                    "lab.train.step",
+                    fields={
+                        "step": step,
+                        "train_loss": float(loss.item()),
+                        "grad_norm_before": float(grad_norm_before),
+                        "grad_clip": grad_clip,
+                    },
+                )
+
+        val_loss = evaluate(
+            model, val_ids, block_size, batch_size, eval_batches, seed
+        )
+
+        record_event(
+            telemetry,
+            "lab.train.eval",
+            fields={"val_loss": val_loss, "eval_batches": eval_batches},
+        )
+
+        record: Dict[str, Any] = {
+            "experiment": config.name,
+            "seed": int(seed),
+            "config": config.to_dict(),
+            "config_sha256": config.sha256(),
+            "dataset": corpus.fingerprint,
+            "dataset_manifest_sha256": sha256_bytes(
+                json.dumps(corpus.fingerprint, sort_keys=True, separators=(",", ":")).encode(
+                    "utf-8"
+                )
+            ),
+            "params": model.num_params(),
+            "active_params": getattr(model, "num_active_params", model.num_params)(),
+            "curve": curve,
+            "val_loss": val_loss,
+            "weights_sha256": payload_sha256(model.state_dict()),
+            "wall_clock_seconds": round(time.time() - started, 3),
+            "environment": {
+                "python": sys.version.split()[0],
+                "torch": torch.__version__,
+                "numpy": np.__version__,
+                "platform": platform.platform(),
+                "threads": torch.get_num_threads(),
+                "git_sha": os.environ.get("GITHUB_SHA", ""),
+                "run_url": run_url(),
+                "dependencies": config.dependencies,
+            },
+        }
+    except Exception as exc:  # noqa: BLE001 — emit failure event, then re-raise
+        record_event(
+            telemetry,
+            "lab.train.run.failure",
+            fields={"experiment": config.name, "seed": seed},
+            error=exc,
+            error_code="ERR_TRAIN_FAILED",
+        )
+        raise
+
+    record_event(
+        telemetry,
+        "lab.train.run.end",
+        fields={
+            "experiment": config.name,
+            "seed": seed,
+            "val_loss": record["val_loss"],
+            "wall_clock_seconds": record["wall_clock_seconds"],
+        },
+    )
     destination = Path(output)
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(
