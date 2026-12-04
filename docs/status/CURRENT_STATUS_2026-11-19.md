@@ -98,3 +98,21 @@ Added `experiments/v11_prototypes/dataset_rights_gate.py` and a pending JSON man
 ## Latest GitHub Actions verification — 2026-11-19
 
 The rights-preflight commit `9c3326272613465ed904bf1cfbf9095c94dc54a4` completed GitHub Actions run **44542481592** with conclusion `success`. The workflow ran the full `experiments/v11_prototypes/tests` directory (29 tests), the v9 regression suite (44 tests), v9 artifact verification (137 checks), regenerated and verified the SHA-256 manifest, and checked the dataset-exporter help path. The checksum bot advanced `main` to `5b00e36aba6c69d7ca2ad1403952412a0ceabad0`; at that head the manifest contains **158 file entries**. These automated tests verify code and archived artifacts; they do not approve a dataset, train a model or reproduce the missing historical V11 runs.
+
+---
+
+## Post-snapshot milestones — 2026-12-04 (authoritative update)
+
+The repository has advanced past the 2026-11-19 snapshot on local `main` (not yet pushed to `origin`; push requires authorization per §20). This section records committed work after that snapshot. It does not override the historical findings above, which remain preserved.
+
+| Milestone | Commit | State | Evidence |
+|---|---|---|---|
+| Restore lab test suite to green (fix experiment.py registry-chain ordering; register default telemetry health checks; fix test import) | `9e8beec` | green | `pytest -q lab/ experiments/harness/tests experiments/v11_prototypes/tests` → **493 passed, 0 failed** |
+| Trainable hybrid decoder + matched dense/hybrid pilot (§4.3 mixers schedule, §5.3 `build_model()`, 14 new tests, pilot script) | `5641860` | green | `lab/models/hybrid_decoder.py`, `lab/models/__init__.py`, `lab/models/tests/test_hybrid_decoder.py`, `run_hybrid_vs_dense_pilot.py`; **507 passed, 0 failed** full suite; pilot dense val_loss 1.3518 (26,368 params) vs hybrid val_loss 1.3547 (27,360 params) on matched synthetic corpus — no superiority claim (§5.4) |
+
+Notes:
+
+- `lab/` now contains alignment, compression, deployment, distributed, hardware, models, retrieval, safety, security and train modules in addition to the v9 pilot and v11 prototypes described above.
+- The dataset rights gate remains **CLOSED**; all training and evidence above uses synthetic in-memory corpora only — no corpus is downloaded, materialized or trained on.
+- `New Text Document.txt` is an untracked local file and is not part of the repository.
+
