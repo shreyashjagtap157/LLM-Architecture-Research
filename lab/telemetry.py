@@ -858,6 +858,21 @@ def health_check_all() -> Dict[str, Any]:
     return default_health.check_all()
 
 
+def health_endpoint() -> Dict[str, Any]:
+    """Return the aggregated health signal as an endpoint-like payload.
+
+    Mirrors what an HTTP ``/health`` endpoint would emit: the overall health
+    state plus per-check results and a freshness timestamp.  Safe to call
+    repeatedly — no side effects beyond reading registered checks.
+    """
+    result = health_check_all()
+    return {
+        "state": result["state"],
+        "checks": result["checks"],
+        "checked_at": result["checked_at"],
+    }
+
+
 # ---------------------------------------------------------------------------
 # Timing helper
 # ---------------------------------------------------------------------------

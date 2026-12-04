@@ -32,6 +32,7 @@ from lab.telemetry import (
     default_telemetry,
     emit,
     health_check_all,
+    health_endpoint,
     metric_counter,
     metric_gauge,
     metric_histogram,
@@ -531,3 +532,25 @@ def test_health_check_all_worst_wins_with_default_checks():
         HealthState.UNHEALTHY,
     )
     assert "checked_at" in result
+
+
+def test_health_endpoint_returns_signal():
+    """EN-4 health endpoint: returns a well-formed health signal
+    (overall state + per-check results + freshness timestamp)."""
+    register_default_health_checks()
+    result = health_endpoint()
+    assert result["state"] in (
+        HealthState.HEALTHY,
+        HealthState.DEGRADED,
+        HealthState.UNHEALTHY,
+    )
+    assert isinstance(result["checks"], list) and len(result["checks"]) >= 1
+    assert "checked_at" in result
+    # Each check entry carries name, state, detail.
+    for check in result["checks"]:
+        assert set(check) >= {"name", "state", "detail"}
+        assert check["state"] in (
+            HealthState.HEALTHY,
+            HealthState.DEGRADED,
+            HealthState.UNHEALTHY,
+        )
