@@ -91,13 +91,54 @@ MLA operator pilot matched vs dense control (v10 §4.5 / §11.3):
 - Multi-seed synthetic pilot, registries chained valid (reproducibility verified): dense val_loss 1.3516 (26,368 params, 128 KV bytes/position) vs MLA val_loss 1.3387 (25,216 params, 32 KV bytes/position); both train stably. 4x smaller KV cache — the measured efficiency result per §4.5. No superiority claimed (§5.4).
 - Full suite 529 passed, 0 failed.
 
-## Milestone 31–33 — NOT DEFINED
+## Milestone 31 — DONE (on main, commit `dd54e82` / pushed `0a9c33f`)
 
-M-31 through M-33 have no entries, commit SHAs, or descriptions on `main`.
-Either assign each a commit/scope or remove from the candidate list before the
-next release cut.
+Multi-seed attention-mixer ablation (dense vs GQA vs MLA): ran all three
+mixers at matched depth/width/d_model with 5 seeds each (repeated seed 7 for
+the Gate 1 reproducibility check), recorded to the experiment registry with
+multi-seed mean/std/CI95:
 
-## Experimental branch: exp/memory-slots-v10s7 (this branch)
+- dense: val_loss=1.3476 ± 0.0377 CI95[1.3146, 1.3807], params=26368
+- gqa:   val_loss=1.3384 ± 0.0249 CI95[1.3166, 1.3603], params=23168
+- mla:   val_loss=1.3289 ± 0.0264 CI95[1.3058, 1.3520], params=25216
+
+All registry chains valid; no superiority claimed (CIs overlap, synthetic
+corpus, §5.4). GQA/MLA use fewer params and smaller KV cache than dense at
+matched dims (efficiency result, §4.5). Exit: registry rows valid, CI95
+reported for all three variants, full suite green. Script:
+`run_m31_mixer_ablation.py`.
+
+## Milestone 32 — DONE (this commit)
+
+Slot-store lifecycle hardening on `exp/memory-slots-v10s7` (§7.4). Added 6 new
+property tests to `lab/memory/tests/test_slots.py`:
+
+- **Distractor writes** — low-signal entries fail the write gate, consume no
+  budget, and don't displace legitimate writes.
+- **No-write-signal rejection** — write gate score of 0.0 is rejected with no
+  state change.
+- **Prompt-injection resistance** — injection-style content with a failing
+  gate is never auto-written; the store is neutral (content passing gate +
+  admissibility is written; caller policy decides).
+- **Open-text entity resolution** — conflicting entity claims for the same key
+  are versioned with provenance (supersedes link); previous versions preserved
+  across reads.
+
+Exit: 25/25 slot tests pass; full suite 554 passed, 0 failed on this branch.
+The SlotStore experiment candidate remains disabled by default per §7.4 until
+its full lifecycle suite passes and it is considered for promotion to `main`.
+
+## Milestone 33 — NOT DONE (proposed)
+
+Dataset-rights manifest preparation. Draft a pending dataset-rights manifest
+for a specific, immutable public-dataset revision (source, revision SHA,
+licence, terms, intended training/evaluation use, privacy review) using
+`experiments/v11_prototypes/dataset_rights_manifest.template.json`. This is
+readiness only — the manifest must fail closed and awaits authorized human
+sign-off before any corpus is materialized (§6.2). Exit: manifest template
+filled and committed, gate still CLOSED, no corpus downloaded.
+
+## Experimental branch: exp/memory-slots-v10s7 (commit `91ad694` + this commit)
 
 Bounded request-local editable slot memory (v10 section 7.4) — an isolated
 experiment on a separate branch off `main`, per §17.3.  The branch is **not
@@ -114,21 +155,21 @@ pushed** pending authorization (§17/§20).
   `SlotRecord`, `SlotWriteResult`, `SlotFallbackResult`) — a pure-Python,
   synthetic, in-memory experiment candidate.  Not wired into any model;
   disabled by default per §7.4.
-- **Tests:** `lab/memory/tests/test_slots.py` — 19 property tests (write gate,
+- **Tests:** `lab/memory/tests/test_slots.py` — 25 property tests (write gate,
   inadmissible rejection, versioning/supersedes, expiry, invalidate
   authorization, protect, LRU slot budget, byte budget, cost exposure, fallback
-  miss, cross-request isolation, JSON-friendly snapshot).
-- **Result:** 19/19 pass; full suite 548 passed, 0 failed on this branch.
+  miss, cross-request isolation, JSON-friendly snapshot, distractor writes,
+  no-write-signal rejection, prompt-injection resistance, entity resolution).
+- **Result:** 25/25 pass; full suite 554 passed, 0 failed on this branch.
 - **Verdict:** contract implemented and tested; remains an experiment
   candidate (not promoted to main / not part of the default architecture) until
-  its full lifecycle suite (distractor, no-write-signal, prompt-injection,
-  open-text entity resolution) passes per §7.4.
+  its full lifecycle suite passes per §7.4.
 
 **Goal:** extend coverage per the full lifecycle, one small milestone at a time.  
 **Rule:** each milestone must (a) use synthetic data only while the gate is CLOSED, (b) add tests, (c) verify reproducibility, (d) commit+push on fast-forward `main`, (e) update the evidence matrix and roadmap. No empty plans, stubs, or TODOs shipped as features.
 
 **Candidate milestones (pick one at a time):**
-- M-31 through M-33 — not defined on `main`; assign a commit/scope or remove.
+- M-33 — dataset-rights manifest preparation (NOT DONE, proposed above).
 - Promote a validated experiment (e.g. a memory-plane or attention-mixer result) from its experimental branch to `main` only after its acceptance verdict and regression tests pass.
 - Next operator pilot: a longer-run / multi-seed comparison of dense vs GQA vs MLA with more seeds and a held-out eval, recorded to the registry.
 
