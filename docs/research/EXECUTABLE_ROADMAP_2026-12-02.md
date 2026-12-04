@@ -91,14 +91,23 @@ MLA operator pilot matched vs dense control (v10 §4.5 / §11.3):
 - Multi-seed synthetic pilot, registries chained valid (reproducibility verified): dense val_loss 1.3516 (26,368 params, 128 KV bytes/position) vs MLA val_loss 1.3387 (25,216 params, 32 KV bytes/position); both train stably. 4x smaller KV cache — the measured efficiency result per §4.5. No superiority claimed (§5.4).
 - Full suite 529 passed, 0 failed.
 
-## Milestone 31 — NOT DONE (proposed)
+## Milestone 31 — DONE (this commit)
 
-Multi-seed attention-mixer ablation (dense vs GQA vs MLA). Run the three
-mixers at matched depth/width/d_model with more seeds (e.g. 5 seeds) and a
-held-out eval set, record multi-seed mean/std/CI95 to the experiment registry,
-and verify registry chains are valid. Use synthetic corpus only (gate CLOSED).
-No superiority claim (§5.4). Exit: registry rows valid, CI95 reported for all
-three variants, full suite green.
+Multi-seed attention-mixer ablation (dense vs GQA vs MLA): ran all three
+mixers at matched depth/width/d_model with 5 seeds each (repeated seed 7 for
+the Gate 1 reproducibility check), recorded to the experiment registry with
+multi-seed mean/std/CI95:
+
+- dense: val_loss=1.3476 ± 0.0377 CI95[1.3146, 1.3807], params=26368
+- gqa:   val_loss=1.3384 ± 0.0249 CI95[1.3166, 1.3603], params=23168
+- mla:   val_loss=1.3289 ± 0.0264 CI95[1.3058, 1.3520], params=25216
+
+All registry chains valid; no superiority claimed (CIs overlap, synthetic
+corpus, §5.4). GQA/MLA use fewer params and smaller KV cache than dense at
+matched dims (efficiency result, §4.5). Exit: registry rows valid, CI95
+reported for all three variants, full suite green. Script:
+`run_m31_mixer_ablation.py`.
+
 
 ## Milestone 32 — NOT DONE (proposed)
 
