@@ -308,3 +308,64 @@ def test_hardware_profile_does_not_crash_when_matmul_fails(monkeypatch):
     monkeypatch.setattr("lab.hardware.measure_matmul", boom)
     profile = hardware_profile(measure_matmul=True)
     assert profile.measured is True
+
+
+# -- M-26: kernel adoption on measured gain ------------------------------------
+
+from pathlib import Path  # noqa: E402  (imported late to keep top-of-file order)
+
+RESULTS_DIR = Path(__file__).resolve().parents[3] / "results"
+M26_ARTIFACT = RESULTS_DIR / "kernel_decision_2026-12-04.json"
+
+
+def test_m26_benchmark_records_decision_on_cpu_runner():
+    """Real-timing benchmark returns a valid result and the gate records a
+    decision.  The adopt/reject outcome is hardware-dependent, so we assert the
+    structure and that a decision was logged, not a particular speedup."""
+    gate = KernelSpecializationGate(
+        speedup_threshold=1.10,
+        roofline=Roofline(peak_compute_gflops=100.0, peak_bandwidth_gb_s=50.0),
+    )
+    res = benchmark_matmul_kernels(
+        m=32, k=32, n=32, seed=0, repeats=2, speedup_threshold=1.10
+    )
+    assert isinstance(res, KernelBenchmarkResult)
+    assert res.kernel_name == "blocked_matmul"
+    assert res.baseline_seconds > 0
+    assert res.specialized_seconds > 0
+    assert res.measured_speedup > 0
+    assert res.gflops_baseline > 0
+    assert res.gflops_specialized > 0
+    assert isinstance(res.adopted, bool)
+    # Re-gate so the decision is captured in the ledger (M-26 requirement).
+    gate.evaluate(
+        "blocked_matmul",
+        res.baseline_seconds,
+        res.specialized_seconds,
+        int(res.gflops_baseline * res.baseline_seconds * 1e9),
+        4 * (32 * 32 + 32 * 32 + 32 * 32),
+    )
+    assert len(gate.decisions) == 1
+    assert isinstance(gate.decisions[0].adopted, bool)
+    assert isinstance(gate.decisions[0].measured_speedup, float)
+    assert gate.decisions[0].kernel_name == "blocked_matmul"
+
+
+def test_m26_artifact_is_well_formed():
+    """The committed M-26 artifact records environment, decisions and verdict."""
+    if not M26_ARTIFACT.exists():
+        raise AssertionError(f"M-26 artifact missing: {M26_ARTIFACT}")
+    payload = json.loads(M26_ARTIFACT.read_text(encoding="utf-8"))
+    assert payload["milestone"] == "M-26 kernel adoption on measured gain"
+    assert isinstance(payload["hardware"], dict)
+    assert payload["hardware"]["device_type"] == "cpu"
+    assert payload["hardware"]["cuda_available"] is False
+    assert isinstance(payload["decisions"], list) and len(payload["decisions"]) >= 1
+    assert payload["verdict"] in ("adopt_blocked_matmul", "keep_naive_baseline")
+    for d in payload["decisions"]:
+        assert d["kernel_name"] == "blocked_matmul"
+        assert isinstance(d["adopted"], bool)
+        assert isinstance(d["measured_speedup"], float)
+        assert isinstance(d["threshold"], float)
+        assert d["threshold"] > 1.0
+

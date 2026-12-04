@@ -1,7 +1,7 @@
 # Executable roadmap — LLM Architecture Laboratory
 
-**Date:** 2026-12-02  
-**Branch:** `main` (HEAD `0259b38`, milestones 30-35 just pushed)  
+**Date:** 2026-12-04  
+**Branch:** `main` (HEAD `6f83e6a` pre-M-26; M-26 commit lands on top)  
 **Status:** proposed; each milestone is a small, verifiable commit. No milestone trains or evaluates on a corpus while the dataset rights gate is CLOSED.  
 **Constraint:** synthetic/in-memory data only until rights gate opens; no global installs; fast-forward-only `main`; no force-push; commit+push each verified milestone.
 
@@ -25,17 +25,17 @@ Lint + security sweep + reproducibility re-verification: `py_compile` clean acro
 
 **Commit:** `4df60c8` `feat(lab/train): ablation matrix dense vs linear-attn mixer (milestone 25)` — matched-parameter ablation, multi-seed CI95, inconclusive decision recorded, registry chains valid.
 
-## Milestone 26 — NOT DONE (pending)
+## Milestone 26 — DONE (this commit)
 
-Kernel adoption only on measured gain: run `benchmark_matmul_kernels` on the named runner, record environment, adopt or reject via `KernelSpecializationGate`, record `KernelDecision` row. No specialized kernel/runtime path unless measured gains justify it.
+Kernel adoption only on measured gain: ran `benchmark_matmul_kernels` on the local CPU runner with `KernelSpecializationGate` (1.10x threshold). Measured blocked-matmul speedups 0.42x / 0.09x / 0.05x at 64/128/256 — all below threshold → verdict `keep_naive_baseline`. Full hardware environment recorded in `results/kernel_decision_2026-12-04.json`. No specialized kernel/runtime path adopted; M-26 tests added to `lab/hardware/tests/test_hardware.py`.
 
-## Milestone 27 — DONE (this commit)
+## Milestone 27 — DONE (pushed)
 
 Evidence matrix + roadmap sync cadence: `docs/research/EVIDENCE_MATRIX_2026-12-02.md` and this roadmap regenerated with current date; completed milestones marked DONE with commit SHAs.
 
 ## Milestone 28 — PARTIAL (ci.yml exists; ubuntu tests pass locally)
 
-Cross-platform CI: `.github/workflows/ci.yml` lab-tests job configured for ubuntu+windows; ubuntu tests pass locally (253 passed). Windows CI cannot be verified locally (no Windows runner); document as a gap rather than claiming green.
+Cross-platform CI: `.github/workflows/ci.yml` lab-tests job configured for ubuntu+windows; ubuntu tests pass locally. Windows CI cannot be verified locally (no Windows runner); document as a gap rather than claiming green.
 
 ## Milestone 29 — DONE (pushed)
 
@@ -67,16 +67,24 @@ registry row. `lab/deployment/` added (contract.py, server.py + 14 tests).
 No deployment target; offline, CPU-local, deterministic. Supports GRADES.md
 EN-2 (PENDING).
 
-## Milestone 31+ — next: extend lifecycle coverage
+## Milestone 36 — DONE (this commit)
 
-**Status:** M-31 through M-35 are not all DONE. M-31, M-32 and M-33 have no entries, commit SHAs, or descriptions in this roadmap. M-26 is NOT DONE (pending) and M-28 is PARTIAL (Windows CI unverified). The next milestone to execute is M-26 (kernel adoption on measured gain), per line 88.
+Trainable hybrid decoder + matched dense/hybrid pilot (§4.3 / §5.3 / §5 Level 2–3 / §11.3):
+
+- **Commit `5641860`** `feat(models): trainable hybrid decoder + matched dense/hybrid SLM pilot` — `HybridDecoder` (embedding + HybridStack + norm + tied lm_head + generation with recurrent-state carry + explicit `reset_states`), `build_model()` config-driven construction, per-layer `mixers` schedule on `HybridStack`, 14 new property tests, `run_hybrid_vs_dense_pilot.py`.
+- **Commit `6f83e6a`** `docs(status): record post-snapshot milestones and current green state`.
+- Pilot result (synthetic, matched depth/width, no superiority claim §5.4): dense val_loss 1.3518 (26,368 params) vs hybrid val_loss 1.3547 (27,360 params); both train stably. Full suite 507 passed, 0 failed.
+
+## Milestone 31–33 — NOT DEFINED
+
+M-31 through M-33 have no entries, commit SHAs, or descriptions. Either assign each a commit/scope or remove from the candidate list before the next release cut.
 
 **Goal:** extend coverage per the full lifecycle, one small milestone at a time.  
 **Rule:** each milestone must (a) use synthetic data only while the gate is CLOSED, (b) add tests, (c) verify reproducibility, (d) commit+push on fast-forward `main`, (e) update the evidence matrix and roadmap. No empty plans, stubs, or TODOs shipped as features.
 
 **Candidate milestones (pick one at a time):**
-- M-26 — kernel adoption only on measured gain (NOT DONE, pending) — see Milestone 26 above.
-- M-31 through M-35 — not defined; no commit SHAs or descriptions. Either assign each a commit/scope or remove from the candidate list.
+- M-31 through M-33 — not defined; assign a commit/scope or remove.
+- Next research operator pilot: GQA or MLA attention variant matched against the dense control at matched parameters (v10 §4.5), with a training comparison like the hybrid pilot.
 
 ## Gates (never bypassed)
 
@@ -89,4 +97,4 @@ EN-2 (PENDING).
 
 ## How to execute
 
-Pick the next undone milestone (currently M-26). Implement, test, lint, security-check, verify reproducibility, update `SHA256SUMS.txt`, commit with a milestone message, rebase+push fast-forward to `origin/main`, then update this roadmap and the evidence matrix with the new date and commit SHA. Repeat.
+Pick the next undone milestone. Implement, test, lint, security-check, verify reproducibility, update `SHA256SUMS.txt`, commit with a milestone message, rebase+push fast-forward to `origin/main`, then update this roadmap and the evidence matrix with the new date and commit SHA. Repeat.

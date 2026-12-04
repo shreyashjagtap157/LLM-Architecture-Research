@@ -1,0 +1,61 @@
+{
+  "adopted_kernels": [],
+  "commit": "6f83e6adab95043ee4f5870c1795d2c949d5d198",
+  "date_utc": "2026-12-04T04:58:26.777773Z",
+  "decisions": [
+    {
+      "adopted": false,
+      "kernel_name": "blocked_matmul",
+      "measured_speedup": 0.4226,
+      "operational_intensity": 10.6667,
+      "reason": "measured speedup 0.423x < threshold 1.10x; keep baseline (compute-bound)",
+      "roofline_attainable_gflops": 100.0,
+      "threshold": 1.1
+    },
+    {
+      "adopted": false,
+      "kernel_name": "blocked_matmul",
+      "measured_speedup": 0.0896,
+      "operational_intensity": 21.3333,
+      "reason": "measured speedup 0.090x < threshold 1.10x; keep baseline (compute-bound)",
+      "roofline_attainable_gflops": 100.0,
+      "threshold": 1.1
+    },
+    {
+      "adopted": false,
+      "kernel_name": "blocked_matmul",
+      "measured_speedup": 0.0485,
+      "operational_intensity": 42.6667,
+      "reason": "measured speedup 0.049x < threshold 1.10x; keep baseline (compute-bound)",
+      "roofline_attainable_gflops": 100.0,
+      "threshold": 1.1
+    }
+  ],
+  "hardware": {
+    "available_ram_bytes": null,
+    "cpu_count_logical": 12,
+    "cpu_count_physical": null,
+    "cuda_available": false,
+    "cuda_device_count": 0,
+    "cuda_device_name": null,
+    "cuda_memory_allocated_bytes": null,
+    "cuda_memory_reserved_bytes": null,
+    "cuda_memory_total_bytes": null,
+    "device_type": "cpu",
+    "measured": true,
+    "numpy_version": "2.5.5",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python_version": "3.12.14",
+    "storage_free_bytes": 164069740544,
+    "storage_path": ".",
+    "storage_total_bytes": 510801211392,
+    "torch_threads": 6,
+    "torch_version": "2.15.0+cpu",
+    "total_ram_bytes": null
+  },
+  "milestone": "M-26 kernel adoption on measured gain",
+  "note": "Results are hardware- and thread-count dependent; do not compare across machines without recording the environment. The blocked matmul is a pure-Python reference mock, not an optimized kernel.",
+  "speedup_threshold": 1.1,
+  "verdict": "keep_naive_baseline",
+  "wall_clock_seconds": 0.226
+}
