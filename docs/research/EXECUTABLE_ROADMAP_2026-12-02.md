@@ -93,14 +93,44 @@ MLA operator pilot matched vs dense control (v10 §4.5 / §11.3):
 
 ## Milestone 31–33 — NOT DEFINED
 
-M-31 through M-33 have no entries, commit SHAs, or descriptions. Either assign each a commit/scope or remove from the candidate list before the next release cut.
+M-31 through M-33 have no entries, commit SHAs, or descriptions on `main`.
+Either assign each a commit/scope or remove from the candidate list before the
+next release cut.
+
+## Experimental branch: exp/memory-slots-v10s7 (this branch)
+
+Bounded request-local editable slot memory (v10 section 7.4) — an isolated
+experiment on a separate branch off `main`, per §17.3.  The branch is **not
+pushed** pending authorization (§17/§20).
+
+- **Research objective:** validate the lifecycle contract of a per-request
+  versioned slot store (write gate, overwrite-with-provenance, protect,
+  invalidate, expire, retrieve, sparse-retrieval fallback, hard slot/byte
+  budget, exposed costs, cross-request isolation).
+- **Hypothesis:** an explicit bounded slot store can enforce write-gate +
+  admissibility, preserve conflicting versions with provenance, and enforce a
+  hard per-request budget without cross-request leakage.
+- **Isolated implementation scope:** `lab/memory/slots.py` (`SlotStore`,
+  `SlotRecord`, `SlotWriteResult`, `SlotFallbackResult`) — a pure-Python,
+  synthetic, in-memory experiment candidate.  Not wired into any model;
+  disabled by default per §7.4.
+- **Tests:** `lab/memory/tests/test_slots.py` — 19 property tests (write gate,
+  inadmissible rejection, versioning/supersedes, expiry, invalidate
+  authorization, protect, LRU slot budget, byte budget, cost exposure, fallback
+  miss, cross-request isolation, JSON-friendly snapshot).
+- **Result:** 19/19 pass; full suite 548 passed, 0 failed on this branch.
+- **Verdict:** contract implemented and tested; remains an experiment
+  candidate (not promoted to main / not part of the default architecture) until
+  its full lifecycle suite (distractor, no-write-signal, prompt-injection,
+  open-text entity resolution) passes per §7.4.
 
 **Goal:** extend coverage per the full lifecycle, one small milestone at a time.  
 **Rule:** each milestone must (a) use synthetic data only while the gate is CLOSED, (b) add tests, (c) verify reproducibility, (d) commit+push on fast-forward `main`, (e) update the evidence matrix and roadmap. No empty plans, stubs, or TODOs shipped as features.
 
 **Candidate milestones (pick one at a time):**
-- M-31 through M-33 — not defined; assign a commit/scope or remove.
-- Next research operator pilot: MLA attention variant matched against the dense/GQA controls at matched parameters (v10 §4.5), with a multi-seed training comparison recorded to the registry.
+- M-31 through M-33 — not defined on `main`; assign a commit/scope or remove.
+- Promote a validated experiment (e.g. a memory-plane or attention-mixer result) from its experimental branch to `main` only after its acceptance verdict and regression tests pass.
+- Next operator pilot: a longer-run / multi-seed comparison of dense vs GQA vs MLA with more seeds and a held-out eval, recorded to the registry.
 
 ## Gates (never bypassed)
 
