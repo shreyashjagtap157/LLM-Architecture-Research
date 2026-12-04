@@ -11,7 +11,9 @@ from __future__ import annotations
 import json
 import os
 import platform
+import signal
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -60,8 +62,15 @@ def train_with_checkpoints(
     checkpoint_every: int = 10,
     checkpoint_dir: Optional[str | Path] = None,
     telemetry: Optional[Telemetry] = None,
+    stop_event: Optional[threading.Event] = None,
 ) -> dict:
-    """Train with periodic checkpoint saves for crash recovery."""
+    """Train with periodic checkpoint saves for crash recovery.
+
+    If ``stop_event`` is set (or a ``SIGTERM`` arrives when no event is
+    supplied), training stops at the next step boundary, writes a resumable
+    checkpoint and returns with ``interrupted=True`` so the caller can resume
+    later (EN-5 operability).
+    """
     destination = Path(output)
     destination.parent.mkdir(parents=True, exist_ok=True)
     ckpt_dir = Path(checkpoint_dir) if checkpoint_dir else destination.parent
@@ -103,6 +112,22 @@ def train_with_checkpoints(
         },
     )
 
+    # Wire up graceful shutdown. When no external event is supplied, a SIGTERM
+    # handler sets one so the training loop can stop at a step boundary and
+    # write a resumable checkpoint (EN-5).
+    if stop_event is None:
+        stop_event = threading.Event()
+
+        def _handle_sigterm(signum: int, frame: object) -> None:
+            stop_event.set()
+
+        try:
+            signal.signal(signal.SIGTERM, _handle_sigterm)
+        except (OSError, ValueError):
+            # Signal handlers are not available on every platform; degrade
+            # gracefully (training simply runs to completion).
+            stop_event = None
+
     try:
         # Try to resume from an existing checkpoint.
         if ckpt_path.exists():
@@ -142,6 +167,68 @@ def train_with_checkpoints(
         model.train()
         started = time.time()
         for step in range(start_step, max_steps + 1):
+            if stop_event is not None and stop_event.is_set():
+                # Graceful shutdown (EN-5): checkpoint the last completed step
+                # and return so the run can be resumed later.
+                if step > start_step and curve:
+                    save_checkpoint(
+                        model,
+                        ckpt_path,
+                        step=step - 1,
+                        val_loss=curve[-1]["train_loss"],
+                        config_sha256=config.sha256(),
+                        telemetry=telemetry,
+                    )
+                    torch.save(
+                        optimizer.state_dict(),
+                        ckpt_dir / (destination.stem + "_optimizer.pt"),
+                    )
+                    torch.save(
+                        _rng_state(generator),
+                        ckpt_dir / (destination.stem + "_rng.pt"),
+                    )
+                    curve_path = ckpt_dir / (destination.stem + "_curve.json")
+                    curve_path.write_text(
+                        json.dumps(curve, indent=2), encoding="utf-8"
+                    )
+                record_event(
+                    telemetry,
+                    "lab.train.run.interrupted",
+                    fields={"step": step - 1 if step > start_step else 0},
+                )
+                record: Dict[str, Any] = {
+                    "experiment": config.name,
+                    "seed": int(seed),
+                    "config": config.to_dict(),
+                    "config_sha256": config.sha256(),
+                    "dataset": corpus.fingerprint,
+                    "dataset_manifest_sha256": sha256_bytes(
+                        json.dumps(corpus.fingerprint, sort_keys=True, separators=(",", ":")).encode(
+                            "utf-8"
+                        )
+                    ),
+                    "params": model.num_params(),
+                    "active_params": getattr(model, "num_active_params", model.num_params)(),
+                    "curve": curve,
+                    "val_loss": curve[-1]["train_loss"] if curve else None,
+                    "weights_sha256": payload_sha256(model.state_dict()),
+                    "wall_clock_seconds": round(time.time() - started, 3),
+                    "environment": {
+                        "python": sys.version.split()[0],
+                        "torch": torch.__version__,
+                        "platform": platform.platform(),
+                        "threads": torch.get_num_threads(),
+                        "git_sha": os.environ.get("GITHUB_SHA", ""),
+                        "run_url": "",
+                    },
+                    "resumed": start_step > 1,
+                    "checkpoint_interval": checkpoint_every,
+                    "interrupted": True,
+                }
+                destination.write_text(
+                    json.dumps(record, indent=2, sort_keys=True), encoding="utf-8"
+                )
+                return record
             x, y = _batch(train_ids, block_size, batch_size, generator)
             _, loss = model(x, y)
             optimizer.zero_grad(set_to_none=True)

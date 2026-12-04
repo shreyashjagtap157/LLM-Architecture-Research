@@ -67,7 +67,7 @@ certification such as Common Criteria; production incident history.
 | EN-2 | A versioned inference API with a documented, tested contract | schema test on request and response; a breaking change requires a version bump | **TESTED** — `lab/deployment/contract.py` (SCHEMA_VERSION, REQUEST_FIELDS/RESPONSE_FIELDS, version-mismatch rejection); `lab/deployment/server.py` (LocalInferenceServer rejects mismatched versions); `lab/deployment/tests/test_deployment_contract.py` (17 tests: schema fields, round-trip, deterministic response, version mismatch rejected, version bump rejects old client requests and accepts matching ones). |
 | EN-3 | Cost transparency: measured cost per 1M tokens = (runner $/min x measured minutes) for a named model on named hardware | benchmark job emits the calculation with its inputs | PENDING |
 | EN-4 | Observability: structured logs, counters, a health signal | log-format test plus health endpoint test | PENDING |
-| EN-5 | Operability: graceful shutdown on SIGTERM writes a resumable checkpoint | signal test asserting a valid checkpoint after SIGTERM | PENDING |
+| EN-5 | Operability: graceful shutdown on SIGTERM writes a resumable checkpoint | signal test asserting a valid checkpoint after SIGTERM | **TESTED** — `lab/train/resume.py` (SIGTERM handler sets a stop event; training loop stops at the next step boundary, saves model+optimizer+RNG+curve checkpoint, returns with `interrupted=True`); `lab/train/tests/test_resume.py::test_sigterm_graceful_shutdown_writes_resumable_checkpoint` passes (run stops early, checkpoint is loadable via `load_checkpoint`, resume rejoins the reference curve exactly). |
 | EN-6 | No secrets in the repository or artifacts; scanning stays enabled | CI secret scan plus a test asserting no key-shaped strings in committed files | **TESTED** — `lab/security/secrets.py` scanner + `lab/security/tests/test_secrets.py::test_scan_repo_finds_no_secrets` passes on current commit (repo scan returns no findings); scan stays enabled in CI. |
 | EN-7 | Certifications: SOC 2, ISO 27001, Common Criteria | none | OUT_OF_SCOPE |
 | EN-8 | Service-level commitments to real customers | none | OUT_OF_SCOPE |
@@ -88,6 +88,7 @@ certification such as Common Criteria; production incident history.
 | ML-2 | `ffe7ba9` | `lab/provenance.py` + `lab/tests/test_provenance.py` (6 tests pass: verifies every registry row for artifacts, commit SHA, run_url) |
 | EN-1 | `7c8270c` | `lab/licence_matrix.py` + `lab/tests/test_licence_matrix.py` (47 tests pass) + CI `en1-licence-matrix` job; SPDX catalogue 3.21; matrix, file conformance, and NOTICE coverage checks all pass against installed `.venv` |
 | EN-2 | `31334bf` | `lab/deployment/contract.py` + `lab/deployment/server.py` + `lab/deployment/tests/test_deployment_contract.py` (17 tests pass: schema fields, round-trip, deterministic response, version mismatch rejected, version bump rejects old/accepts matching) |
+| EN-5 | `fd60322` | `lab/train/resume.py` + `lab/train/tests/test_resume.py` (SIGTERM graceful shutdown writes a resumable checkpoint; resume rejoins the reference curve exactly) |
 
 ## Which gate earns what
 

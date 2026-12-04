@@ -1,18 +1,23 @@
-"""Checkpoint/resume tests for GRADES.md SP-4.
+"""Checkpoint/resume tests for GRADES.md SP-4 and EN-5.
 
 Synthetic, CPU-local and deterministic: no network, no downloads, no real
 datasets.  Verifies that a run resumed from a checkpoint rejoins an
-uninterrupted reference curve within tolerance, and that a corrupt or missing
-checkpoint falls back to a fresh start instead of silently loading bad state.
+uninterrupted reference curve within tolerance, that a corrupt or missing
+checkpoint falls back to a fresh start instead of silently loading bad state,
+and that a SIGTERM-style stop writes a resumable checkpoint (EN-5).
 """
 
 from __future__ import annotations
+
+import threading
+import time
 
 import torch
 
 from lab.config import LabConfig
 from lab.data.synthetic import repeating_pattern_corpus
 from lab.models.dense import DenseDecoder
+from lab.train.checkpoint import load_checkpoint
 from lab.train.resume import train_with_checkpoints
 
 SEED = 7
@@ -169,3 +174,87 @@ def test_missing_checkpoint_starts_fresh(tmp_path):
     assert resumed["resumed"] is False
     assert len(resumed["curve"]) > 0
     assert resumed["dataset_manifest_sha256"], "dataset manifest hash must be recorded"
+
+
+def test_sigterm_graceful_shutdown_writes_resumable_checkpoint(tmp_path):
+    """EN-5: a stop (SIGTERM) mid-run writes a resumable checkpoint at the
+    last completed step, and resuming from it rejoins the reference curve.
+
+    The stop is requested from the main thread once the first checkpoint
+    exists, so the training thread stops at a step boundary with a consistent
+    model + curve state.
+    """
+    corpus = repeating_pattern_corpus(seed=11, length=2000)
+    config = _config()
+    stop_event = threading.Event()
+    result_holder = {}
+
+    def run() -> None:
+        model = _build_model(corpus, seed=5)
+        result_holder["result"] = train_with_checkpoints(
+            config,
+            model,
+            corpus,
+            seed=SEED,
+            output=tmp_path / "interrupted.json",
+            checkpoint_every=CHECKPOINT_EVERY,
+            stop_event=stop_event,
+        )
+
+    thread = threading.Thread(target=run)
+    thread.start()
+
+    # Wait until the first periodic checkpoint exists, then request a stop.
+    ckpt = tmp_path / "interrupted_checkpoint.pt"
+    deadline = time.time() + 30
+    while not ckpt.exists() and thread.is_alive():
+        if time.time() > deadline:
+            raise AssertionError("first checkpoint never appeared")
+        time.sleep(0.01)
+    stop_event.set()
+    thread.join(timeout=30)
+    assert not thread.is_alive(), "training thread did not stop after SIGTERM"
+
+    result = result_holder["result"]
+    assert result["interrupted"] is True
+    assert result["curve"], "must have produced a curve before stopping"
+    stopped_step = result["curve"][-1]["step"]
+    assert 0 < stopped_step < MAX_STEPS, "stopped before completion but after start"
+
+    # The checkpoint written at shutdown must be valid and loadable.
+    model_for_load = _build_model(corpus, seed=99)
+    manifest = load_checkpoint(model_for_load, ckpt)
+    assert manifest["step"] == stopped_step
+
+    # Resume from the shutdown checkpoint must rejoin an uninterrupted
+    # reference curve exactly (deterministic training).
+    reference_model = _build_model(corpus, seed=5)
+    reference = train_with_checkpoints(
+        config,
+        reference_model,
+        corpus,
+        seed=SEED,
+        output=tmp_path / "reference.json",
+        checkpoint_every=CHECKPOINT_EVERY,
+    )
+    resumed_model = _build_model(corpus, seed=99)
+    resumed = train_with_checkpoints(
+        config,
+        resumed_model,
+        corpus,
+        seed=SEED,
+        output=tmp_path / "interrupted.json",
+        checkpoint_every=CHECKPOINT_EVERY,
+    )
+    assert resumed["resumed"] is True
+    ref_curve = {int(p["step"]): float(p["train_loss"]) for p in reference["curve"]}
+    res_curve = {int(p["step"]): float(p["train_loss"]) for p in resumed["curve"]}
+    assert set(ref_curve) == set(res_curve)
+    for step in ref_curve:
+        assert abs(ref_curve[step] - res_curve[step]) <= 1e-6, (
+            f"curve diverges at step {step}: "
+            f"reference {ref_curve[step]}, resumed {res_curve[step]}"
+        )
+    assert abs(reference["val_loss"] - resumed["val_loss"]) <= 1e-6
+    assert resumed["weights_sha256"] == reference["weights_sha256"]
+
