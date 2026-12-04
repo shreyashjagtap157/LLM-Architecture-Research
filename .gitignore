@@ -12,3 +12,8 @@ Thumbs.db
 # Keep committed pilot checkpoints/results; ignore only newly generated scratch runs.
 experiments/v9_character_pilot/results/reproduction_run/
 experiments/v9_character_pilot/results/voc_reproduction_run/
+
+# Large dataset materialization - do not commit training corpora
+datasets/approved/*/*.txt
+datasets/approved/*/*.pt
+datasets/approved/*/*.bin
