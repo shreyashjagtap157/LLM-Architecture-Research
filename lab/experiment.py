@@ -31,6 +31,7 @@ import torch.nn as nn
 from lab.config import LabConfig
 from lab.data.synthetic import SyntheticCorpus
 from lab.eval import aggregate, sealed_fingerprint
+from lab.models import build_model
 from lab.registry import append_row, build_gate_row, verify_chain
 from lab.telemetry import Telemetry, record_event, timed, telemetry_context
 from lab.train.run import train_run
@@ -85,25 +86,12 @@ def run_experiment(
             ``registry_chain_valid``: whether the ledger chain still verifies
     """
     if model_factory is None:
-        block_size = int(config.model.get("block_size", 128))
-        n_layer = int(config.model.get("n_layer", 2))
-        n_head = int(config.model.get("n_head", 2))
-        d_model = int(config.model.get("d_model", 32))
-        dropout = float(config.model.get("dropout", 0.0))
         vocab_size = corpus.vocab_size
 
         def _default_factory(seed: int) -> nn.Module:
-            from lab.models.dense import DenseDecoder
+            from lab.models import build_model
 
-            torch.manual_seed(seed)
-            return DenseDecoder(
-                vocab_size=vocab_size,
-                block_size=block_size,
-                n_layer=n_layer,
-                n_head=n_head,
-                d_model=d_model,
-                dropout=dropout,
-            )
+            return build_model(config, vocab_size, seed)
 
         model_factory = _default_factory
 

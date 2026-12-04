@@ -3,4 +3,63 @@
 Each model is a self-contained torch.nn.Module with property tests covering
 causality, parameter matching against controls, state reset and determinism.
 Models are dataset-independent: they operate on synthetic token ids.
+
+``build_model`` is the model-construction mechanism (§5.3): it instantiates a
+researched architectural configuration from a ``LabConfig`` model block, so an
+SLM can be built from a versioned, hashed config rather than falling back to a
+hand-wired dense baseline.
 """
+
+from __future__ import annotations
+
+from typing import Any
+
+import torch
+
+from lab.config import LabConfig
+
+from .dense import DenseDecoder
+from .hybrid_decoder import HybridDecoder
+
+
+def build_model(config: LabConfig, vocab_size: int, seed: int = 0):
+    """Instantiate the model described by ``config.model``.
+
+    Supported ``config.model["family"]`` values:
+
+    - ``"dense"``: dense decoder-only Transformer (the control baseline).
+    - ``"hybrid"``: hybrid dense / linear-attention decoder with a static
+      per-layer mixing schedule (§4).
+
+    Extra keys in ``config.model`` are forwarded as constructor arguments where
+    recognized; unknown keys are ignored here (the config schema itself is
+    validated by ``LabConfig``).
+    """
+    model_cfg = dict(config.model or {})
+    family = str(model_cfg.pop("family", "dense"))
+
+    common = dict(
+        vocab_size=vocab_size,
+        block_size=int(model_cfg.pop("block_size", 128)),
+        n_layer=int(model_cfg.pop("n_layer", 3)),
+        n_head=int(model_cfg.pop("n_head", 4)),
+        d_model=int(model_cfg.pop("d_model", 192)),
+        dropout=float(model_cfg.pop("dropout", 0.0)),
+    )
+    torch.manual_seed(seed)
+    if family == "dense":
+        model = DenseDecoder(**common)
+    elif family == "hybrid":
+        model = HybridDecoder(
+            schedule=model_cfg.pop("schedule", None),
+            interleave=bool(model_cfg.pop("interleave", False)),
+            mixer=str(model_cfg.pop("mixer", "dense")),
+            eps=float(model_cfg.pop("eps", 1e-6)),
+            **common,
+        )
+    else:
+        raise ValueError(f"unknown model family: {family!r}")
+    return model
+
+
+__all__ = ["DenseDecoder", "HybridDecoder", "build_model"]

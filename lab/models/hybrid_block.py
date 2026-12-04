@@ -122,7 +122,25 @@ class HybridStack(nn.Module):
 
     The final linear-attention state is returned so callers can snapshot, reset
     or branch the recurrent state explicitly.
+
+    Args:
+        d_model: model dimension.
+        n_head: number of heads (d_model must be divisible by n_head).
+        n_layer: number of blocks.
+        block_size: maximum sequence length (dense-attention layers only).
+        interleave: when ``mixers`` is not given, alternate dense/linear by
+            layer index (dense at even indices, linear at odd).
+        mixer: one of ``"dense"``, ``"linear"``. Selects the mixing rule for
+            every block when ``mixers`` is not given.
+        dropout: dropout probability (applied in dense attention and MLP).
+        eps: linear-attention state readout epsilon.
+        mixers: optional explicit per-layer mixing schedule, one entry per
+            layer, each in ``VALID_MIXERS``. Enables the v10 §4.3 schedule
+            search (all-attention, recurrent-only, 1:1, 3:1, 7:1, ...).
+            Takes precedence over ``interleave``/``mixer``.
     """
+
+    VALID_MIXERS = ("dense", "linear")
 
     def __init__(
         self,
@@ -134,24 +152,33 @@ class HybridStack(nn.Module):
         mixer: str = "dense",
         dropout: float = 0.0,
         eps: float = 1e-6,
+        mixers: list[str] | None = None,
     ) -> None:
         super().__init__()
-        if interleave and mixer != "dense":
-            raise ValueError("interleave requires mixer='dense' (per-layer mixer is chosen by index)")
         self.d_model = d_model
         self.n_head = n_head
         self.n_layer = n_layer
         self.block_size = block_size
         self.interleave = interleave
 
-        mixers: list[str] = []
-        for i in range(n_layer):
-            if interleave:
-                mixers.append("dense" if i % 2 == 0 else "linear")
-            else:
-                mixers.append(mixer)
+        if mixers is not None:
+            if len(mixers) != n_layer:
+                raise ValueError("mixers must have one entry per layer")
+            for name in mixers:
+                if name not in self.VALID_MIXERS:
+                    raise ValueError(
+                        f"mixers entries must be one of {self.VALID_MIXERS!r}, got {name!r}"
+                    )
+            layer_mixers = list(mixers)
+        elif interleave and mixer != "dense":
+            raise ValueError("interleave requires mixer='dense' (per-layer mixer is chosen by index)")
+        elif interleave:
+            layer_mixers = ["dense" if i % 2 == 0 else "linear" for i in range(n_layer)]
+        else:
+            layer_mixers = [mixer] * n_layer
+        self.mixers = layer_mixers
         self.blocks = nn.ModuleList(
-            HybridBlock(d_model, n_head, block_size, mixers[i], dropout, eps)
+            HybridBlock(d_model, n_head, block_size, layer_mixers[i], dropout, eps)
             for i in range(n_layer)
         )
         self.ln_f = nn.LayerNorm(d_model)
