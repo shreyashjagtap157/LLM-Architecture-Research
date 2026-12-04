@@ -124,3 +124,27 @@ def test_cli_emits_attestation_not_legal_clearance(approved_manifest: dict, tmp_
     report = json.loads(capsys.readouterr().out)
     assert report["status"] == "ATTESTATIONS_PRESENT_FOR_REQUESTED_USE"
     assert "did not verify legal accuracy" in report["disclaimer"]
+
+
+# -- M-33: dataset-rights manifest readiness --------------------------------
+
+def test_pending_dataset_rights_manifest_fails_closed():
+    """The committed pending manifest (M-33 readiness) must fail closed.
+
+    The manifest is structurally parseable but all review statuses are
+    "pending", so the gate rejects it before any corpus may be materialized.
+    This confirms the dataset-rights gate remains CLOSED pending authorized
+    human sign-off (§6.2).
+    """
+    from pathlib import Path
+
+    manifest_path = Path(
+        "experiments/v11_prototypes/../../datasets/manifests/pending/"
+        "salesforce-wikitext-wikitext-2-raw-v1/manifest.json"
+    ).resolve()
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert manifest["rights_review"]["status"] == "pending"
+    assert manifest["privacy_review"]["status"] == "pending"
+    assert manifest["source_inventory"][0]["rights_status"] == "pending"
+    with pytest.raises(ManifestError, match="must be 'approved'"):
+        validate_manifest(manifest, "research_training")

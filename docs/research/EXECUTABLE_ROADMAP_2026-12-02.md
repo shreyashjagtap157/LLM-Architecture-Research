@@ -109,25 +109,30 @@ reported for all three variants, full suite green. Script:
 `run_m31_mixer_ablation.py`.
 
 
-## Milestone 32 — NOT DONE (proposed)
+## Milestone 32 — DONE (on `exp/memory-slots-v10s7`, pushed to origin `d7a7588`)
 
-Slot-store lifecycle hardening on `exp/memory-slots-v10s7`. Add the
-§7.4 lifecycle tests needed to consider promoting the SlotStore experiment
-toward `main`: distractor writes, no-write-signal rejection, prompt-injection
-resistance, and open-text entity-resolution behavior. Exit: new tests pass,
-experiment candidate still disabled by default, full suite green on the branch.
+Slot-store lifecycle hardening (§7.4): added 6 property tests covering distractor
+writes, no-write-signal rejection, prompt-injection resistance, and open-text
+entity resolution. Test count 19 → 25; full suite 554 passed, 0 failed on the
+branch. The SlotStore experiment candidate remains disabled by default per
+§7.4.
 
-## Milestone 33 — NOT DONE (proposed)
 
-Dataset-rights manifest preparation. Draft a pending dataset-rights manifest
-for a specific, immutable public-dataset revision (source, revision SHA, licence,
-terms, intended training/evaluation use, privacy review) using
-`experiments/v11_prototypes/dataset_rights_manifest.template.json`. This is
-readiness only — the manifest must fail closed and awaits authorized human
-sign-off before any corpus is materialized (§6.2). Exit: manifest template
-filled and committed, gate still CLOSED, no corpus downloaded.
+## Milestone 33 — DONE (this commit)
 
-## Experimental branch: exp/memory-slots-v10s7 (commit `91ad694`, pushed to origin)
+Dataset-rights manifest preparation (§6.3): drafted a pending dataset-rights
+manifest for Salesforce/wikitext wikitext-2-raw-v1 (referenced in v10 spec
+R104) at `datasets/manifests/pending/salesforce-wikitext-wikitext-2-raw-v1/`.
+The manifest uses valid-format placeholder SHAs (marked pending computation),
+all review statuses are "pending", and the gate correctly rejects it
+(fail closed: `rights_review.status: must be 'approved'`). Readiness only —
+no corpus downloaded, materialized, or trained on; gate remains CLOSED pending
+authorized human sign-off. Added `test_pending_dataset_rights_manifest_fails_closed`
+to verify the fail-closed behavior. Exit: manifest template filled and
+committed, gate still CLOSED, no corpus downloaded.
+
+
+## Experimental branch: exp/memory-slots-v10s7 (commit `d7a7588`, pushed to origin)
 
 Bounded request-local editable slot memory (v10 section 7.4) — an isolated
 experiment on a separate branch off `main`, per §17.3.
@@ -143,23 +148,25 @@ experiment on a separate branch off `main`, per §17.3.
   `SlotRecord`, `SlotWriteResult`, `SlotFallbackResult`) — a pure-Python,
   synthetic, in-memory experiment candidate.  Not wired into any model;
   disabled by default per §7.4.
-- **Tests:** `lab/memory/tests/test_slots.py` — 19 property tests (write gate,
+- **Tests:** `lab/memory/tests/test_slots.py` — 25 property tests (write gate,
   inadmissible rejection, versioning/supersedes, expiry, invalidate
   authorization, protect, LRU slot budget, byte budget, cost exposure, fallback
-  miss, cross-request isolation, JSON-friendly snapshot).
-- **Result:** 19/19 pass; full suite 548 passed, 0 failed on this branch.
+  miss, cross-request isolation, JSON-friendly snapshot, distractor writes,
+  no-write-signal rejection, prompt-injection resistance, entity resolution).
+- **Result:** 25/25 pass; full suite 554 passed, 0 failed on this branch.
 - **Verdict:** contract implemented and tested; remains an experiment
   candidate (not promoted to `main`, disabled by default per §7.4) until its
-  full lifecycle suite (distractor, no-write-signal, prompt-injection,
-  open-text entity resolution) passes per §7.4.
+  full lifecycle suite passes per §7.4.
 
 **Goal:** extend coverage per the full lifecycle, one small milestone at a time.  
 **Rule:** each milestone must (a) use synthetic data only while the gate is CLOSED, (b) add tests, (c) verify reproducibility, (d) commit+push on fast-forward `main`, (e) update the evidence matrix and roadmap. No empty plans, stubs, or TODOs shipped as features.
 
 **Candidate milestones (pick one at a time):**
-- M-31 — multi-seed attention-mixer ablation (NOT DONE, proposed above).
-- M-32 — slot-store lifecycle hardening (NOT DONE, proposed above).
-- M-33 — dataset-rights manifest preparation (NOT DONE, proposed above).
+- M-31 — multi-seed attention-mixer ablation (DONE, on main `0a9c33f`).
+- M-32 — slot-store lifecycle hardening (DONE, on branch `d7a7588`, pushed).
+- M-33 — dataset-rights manifest preparation (DONE, on main, this commit).
+- Promote a validated experiment from its experimental branch to `main` only after its acceptance verdict and regression tests pass.
+- Next operator pilot: a longer-run / multi-seed comparison of dense vs GQA vs MLA with more seeds and a held-out eval, recorded to the registry.
 
 ## Gates (never bypassed)
 
