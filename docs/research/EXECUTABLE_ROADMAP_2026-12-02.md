@@ -83,6 +83,14 @@ GQA operator pilot matched vs dense control (v10 §4.5 / §11.3):
 - Multi-seed synthetic pilot, registries chained valid (reproducibility verified): dense val_loss 1.3516 (26,368 params) vs GQA val_loss 1.3493 (23,168 params); both train stably. GQA uses fewer params and a smaller KV cache at matched dims — the measured efficiency result per §4.5. No superiority claimed (§5.4).
 - Full suite 519 passed, 0 failed.
 
+## Milestone 38 — DONE (this commit)
+
+MLA operator pilot matched vs dense control (v10 §4.5 / §11.3):
+
+- `MLADecoder` (multi-head latent attention: shared latent ``c_kv`` per position, per-head low-rank key/value decompression) added to `lab/models/dense.py`; `build_model` "mla" family; 10 new property tests; `run_mla_vs_dense_pilot.py`.
+- Multi-seed synthetic pilot, registries chained valid (reproducibility verified): dense val_loss 1.3516 (26,368 params, 128 KV bytes/position) vs MLA val_loss 1.3387 (25,216 params, 32 KV bytes/position); both train stably. 4x smaller KV cache — the measured efficiency result per §4.5. No superiority claimed (§5.4).
+- Full suite 529 passed, 0 failed.
+
 ## Milestone 31–33 — NOT DEFINED
 
 M-31 through M-33 have no entries, commit SHAs, or descriptions. Either assign each a commit/scope or remove from the candidate list before the next release cut.
