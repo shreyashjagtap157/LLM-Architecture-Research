@@ -1,7 +1,7 @@
 # Executable roadmap — LLM Architecture Laboratory
 
-**Date:** 2026-12-04  
-**Branch:** `main` (HEAD `6f83e6a` pre-M-26; M-26 commit lands on top)  
+**Date:** 2026-12-05  
+**Branch:** `main` (HEAD `9260691`; milestones 39-41 landed on top)  
 **Status:** proposed; each milestone is a small, verifiable commit. No milestone trains or evaluates on a corpus while the dataset rights gate is CLOSED.  
 **Constraint:** synthetic/in-memory data only until rights gate opens; no global installs; fast-forward-only `main`; no force-push; commit+push each verified milestone.
 
@@ -161,12 +161,16 @@ experiment on a separate branch off `main`, per §17.3.
 **Goal:** extend coverage per the full lifecycle, one small milestone at a time.  
 **Rule:** each milestone must (a) use synthetic data only while the gate is CLOSED, (b) add tests, (c) verify reproducibility, (d) commit+push on fast-forward `main`, (e) update the evidence matrix and roadmap. No empty plans, stubs, or TODOs shipped as features.
 
+**Completed milestones (since roadmap snapshot):**
+- M-39 — Real-corpus GPU training on TinyStories (dense decoder feasibility, 400 steps, seeds 7/8, val_loss ~2.24) — commit `56efcf3`.
+- M-40 — Real-corpus mixer ablation (dense vs GQA vs MLA, 5 seeds; MLA wins 5/5, GQA rejected) — commit `6f97100`, evidence row E-35.
+- M-41 — CPU-on-battery support + resource limits + Section 21 status log — commit `9260691`.
+
 **Candidate milestones (pick one at a time):**
-- M-31 — multi-seed attention-mixer ablation (DONE, on main `0a9c33f`).
-- M-32 — slot-store lifecycle hardening (DONE, on branch `d7a7588`, pushed).
-- M-33 — dataset-rights manifest preparation (DONE, on main, this commit).
+- M-42 — R-1c: longer-horizon dense vs MLA, 2,000 steps, 5 seeds (needs GPU when charging; R-1c-lite CPU directional run in progress).
+- M-43 — R-2: tokenizer comparison, character-level vs BPE at matched architecture (`lab/data/bpe.py` implemented, `run_real_corpus_tokenizer_comparison.py` ready).
+- M-44 — R-3: positional encoding (learned vs RoPE) on TinyStories.
 - Promote a validated experiment from its experimental branch to `main` only after its acceptance verdict and regression tests pass.
-- Next operator pilot: a longer-run / multi-seed comparison of dense vs GQA vs MLA with more seeds and a held-out eval, recorded to the registry.
 
 ## Gates (never bypassed)
 
