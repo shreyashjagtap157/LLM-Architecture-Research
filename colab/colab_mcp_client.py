@@ -70,11 +70,18 @@ class ColabMCPClient:
     # -- MCP JSON-RPC --------------------------------------------------------
 
     def _mcp(self, method: str, params: Dict[str, Any]) -> Dict[str, Any]:
+        """Call an MCP tool via the ``tools/call`` JSON-RPC method.
+
+        The Colab MCP server advertises tools via ``tools/list`` but requires
+        tool invocation through ``tools/call`` with ``name`` + ``arguments``.
+        The response wraps output in ``result.content`` (a list of content
+        items); we unwrap a single text item into a plain dict when possible.
+        """
         payload = {
             "jsonrpc": "2.0",
             "id": str(uuid.uuid4()),
-            "method": method,
-            "params": params,
+            "method": "tools/call",
+            "params": {"name": method, "arguments": params},
         }
         resp = self._session.post(MCP_ENDPOINT, json=payload, timeout=self.timeout)
         try:
@@ -84,7 +91,17 @@ class ColabMCPClient:
         data = resp.json()
         if "error" in data:
             raise ColabMCPError(f"MCP {method} error: {data['error']}")
-        return data.get("result", {})
+        result = data.get("result", {})
+        # Unwrap MCP content items: [{type: "text", text: "..."}] -> parsed JSON
+        content = result.get("content", [])
+        if content and isinstance(content, list):
+            first = content[0]
+            if isinstance(first, dict) and "text" in first:
+                try:
+                    return json.loads(first["text"])
+                except json.JSONDecodeError:
+                    return {"text": first["text"]}
+        return result
 
     def list_runtime_specs(self) -> List[Dict[str, Any]]:
         """List available Colab runtime specs and user eligibility."""
