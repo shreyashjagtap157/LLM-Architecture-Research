@@ -61,7 +61,13 @@ def set_determinism(seed: int) -> None:
 
 
 def get_device() -> torch.device:
-    """Return CUDA device if available, else CPU."""
+    """Return CUDA device if available, else CPU.
+
+    LAB_FORCE_CPU=1 overrides the GPU preference for battery operation
+    (the user-specified rule: CPU on battery, GPU when charging).
+    """
+    if os.environ.get("LAB_FORCE_CPU") == "1":
+        return torch.device("cpu")
     return torch.device("cuda") if torch.cuda.is_available() else torch.device("cpu")
 
 

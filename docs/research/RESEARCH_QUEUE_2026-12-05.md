@@ -11,7 +11,7 @@ time; every result is recorded as keep, reject, or inconclusive with the reason.
 |----|------------|--------|--------|
 | R-0 | Dense decoder on TinyStories (GPU feasibility) | DONE | val_loss 2.240 / 2.233 (seeds 7/8); 1.84M params; 152–180 tok/s |
 | R-1 | Real-corpus mixer ablation: dense vs GQA vs MLA, matched dims, 3 + 5 seeds | DONE | MLA 5/5 paired wins (2.054 vs 2.242), 4× KV; GQA rejected for this config |
-| R-1c | Longer-horizon dense vs MLA, 2,000 steps, 5 seeds | QUEUED | — |
+| R-1c | Longer-horizon dense vs MLA, 2,000 steps, 5 seeds | IN_PROGRESS (CPU) | --cpu run at 200 steps seeds [7,8,7] started on battery; then 2,000 steps on GPU when charging |
 | R-2 | Tokenizer: character-level vs BPE at matched parameter budget | QUEUED | — |
 | R-3 | Positional encoding: learned vs RoPE, TinyStories, matched budget | QUEUED | — |
 | R-4 | Block internals: LayerNorm+GELU vs RMSNorm+SwiGLU, matched params | QUEUED | — |

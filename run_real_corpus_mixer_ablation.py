@@ -56,7 +56,7 @@ KV_BYTES = {
 }
 
 
-def _config(family: str) -> LabConfig:
+def _config(family: str, device: str = "cuda", steps: int = STEPS) -> LabConfig:
     model = {
         "family": family,
         "block_size": BLOCK,
@@ -74,15 +74,15 @@ def _config(family: str) -> LabConfig:
         seed=7,
         model=model,
         training={
-            "max_steps": STEPS,
+            "max_steps": steps,
             "batch_size": BATCH,
             "lr": 3e-3,
             "weight_decay": 0.01,
             "grad_clip": 1.0,
-            "log_every": 100,
+            "log_every": max(1, steps // 20),
             "eval_batches": 20,
-            "checkpoint_every": 100,
-            "require_gpu": True,
+            "checkpoint_every": max(1, steps // 4),
+            "require_gpu": False if device == "cpu" else True,
         },
         data={
             "kind": "tinystories-real",
@@ -92,28 +92,34 @@ def _config(family: str) -> LabConfig:
             "subset": True,
         },
         eval={"metrics": ["val_loss"]},
-        resources={"max_steps": STEPS, "device": "cuda", "max_host_ram_mb": 512},
-        tags=["real-corpus", "tinystories", "gpu", "mixer-ablation", family],
+        resources={"max_steps": steps, "device": device, "max_host_ram_mb": 512},
+        tags=["real-corpus", "tinystories", device, "mixer-ablation", family],
         dependencies={},
     )
 
 
-def _decode_tokens_per_sec(record: dict, family: str, vocab_size: int) -> float:
+def _decode_tokens_per_sec(record: dict, family: str, vocab_size: int,
+                           device: str = "cuda") -> float:
     """Greedy decode 100 tokens from a 1-token prompt (same path for all arms)."""
-    model = build_model(_config(family), vocab_size, seed=7).to("cuda").eval()
-    state = torch.load(record["checkpoint_path"], map_location="cuda", weights_only=False)
+    model = build_model(_config(family, device=device), vocab_size, seed=7).to(
+        device).eval()
+    state = torch.load(record["checkpoint_path"], map_location=device,
+                       weights_only=False)
     model.load_state_dict(state["model"])
-    idx = torch.zeros((1, 1), dtype=torch.long, device="cuda")
+    idx = torch.zeros((1, 1), dtype=torch.long, device=device)
     with torch.no_grad():
         model.generate(idx, 10)  # warm-up
-        torch.cuda.synchronize()
+        if device == "cuda":
+            torch.cuda.synchronize()
         start = time.perf_counter()
         model.generate(idx, 100)
-        torch.cuda.synchronize()
+        if device == "cuda":
+            torch.cuda.synchronize()
     elapsed = time.perf_counter() - start
     del model, state
     gc.collect()
-    torch.cuda.empty_cache()
+    if device == "cuda":
+        torch.cuda.empty_cache()
     return 100 / elapsed
 
 
@@ -124,31 +130,45 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--seeds", default="7,8,7",
                         help="comma-separated seeds (repeat one for Gate 1)")
     parser.add_argument("--out", default=str(OUTPUT_DIR), help="output directory")
+    parser.add_argument("--steps", type=int, default=STEPS,
+                        help="max training steps (override for lighter CPU runs)")
+    parser.add_argument("--cpu", action="store_true",
+                        help="run on CPU instead of GPU (battery-safe mode)")
     args = parser.parse_args(argv)
     arms = [a.strip() for a in args.arms.split(",") if a.strip()]
     seeds = [int(s) for s in args.seeds.split(",") if s.strip()]
     out_dir = Path(args.out)
+    steps = args.steps
+    use_cpu = args.cpu
     if not arms or any(a not in KV_BYTES for a in arms):
         parser.error(f"arms must be a subset of {sorted(KV_BYTES)}")
 
-    if not torch.cuda.is_available():
-        print("REFUSED: CUDA not available. CPU execution is disabled.")
-        return 1
-    _apply_cpu_limits()
-    corpus = _load_real_corpus()
-    out_dir.mkdir(parents=True, exist_ok=True)
-    print(f"corpus: {len(corpus.train)} train / {len(corpus.val)} val chars | "
-          f"arms {arms} | seeds {seeds} | steps {STEPS}")
-
-    summary: dict[str, dict] = {}
-    for family in arms:
+    if use_cpu:
+        _apply_cpu_limits()
+        corpus = _load_real_corpus()
+        device = "cpu"
+        print(f"CPU mode (battery): torch threads={torch.get_num_threads()}")
+    else:
+        if not torch.cuda.is_available():
+            print("REFUSED: CUDA not available. CPU execution is disabled unless --cpu.")
+            return 1
+        _apply_cpu_limits()
+        corpus = _load_real_corpus()
+        device = "cuda"
         temp = _nvidia_smi("temperature.gpu")
         if temp and float(temp[0]) > MAX_TEMP_C - 5:
             print(f"ABORT: GPU at {temp[0]} C, close to {MAX_TEMP_C} C cap")
             return 1
+        print(f"GPU mode: {torch.cuda.get_device_name(0)}")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    print(f"corpus: {len(corpus.train)} train / {len(corpus.val)} val chars | "
+          f"arms {arms} | seeds {seeds} | steps {steps} | device {device}")
+
+    summary: dict[str, dict] = {}
+    for family in arms:
         print(f"\n=== {family} ===")
         result = run_experiment(
-            _config(family),
+            _config(family, device=device, steps=steps),
             corpus=corpus,
             seeds=seeds,
             output_dir=out_dir / family,
@@ -164,7 +184,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         agg = result["aggregate"]["val_loss"]
         record = result["run_records"][0]
-        speed = _decode_tokens_per_sec(record, family, corpus.vocab_size)
+        speed = _decode_tokens_per_sec(record, family, corpus.vocab_size, device=device)
         summary[family] = {
             "params": record["params"],
             "val_loss_mean": agg["mean"],
@@ -176,8 +196,9 @@ def main(argv: list[str] | None = None) -> int:
             "registry_chain_valid": result["registry_chain_valid"],
             "gate1_verdict": result.get("verdict"),
         }
-        torch.cuda.empty_cache()
-        time.sleep(5)  # let the laptop GPU cool between arms
+        if device == "cuda":
+            torch.cuda.empty_cache()
+            time.sleep(5)  # let the laptop GPU cool between arms
 
     (out_dir / "summary.json").write_text(
         json.dumps(summary, indent=2, sort_keys=True), encoding="utf-8"
