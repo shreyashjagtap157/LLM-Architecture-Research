@@ -89,7 +89,7 @@ def bigram_baseline_val_loss(corpus: SyntheticCorpus, block_size: int = 256) -> 
     if len(val_ids) < 2:
         return float("nan")
     counts = Counter(zip(val_ids, val_ids[1:]))
-    prev_counts = Counter(c for c, _ in val_ids[:-1])
+    prev_counts = Counter(val_ids[:-1])
     vocab_size = len(corpus.vocab)
     log_prob = 0.0
     n = 0
@@ -111,10 +111,11 @@ def generate(model, corpus, prompt: str, max_new: int = 200, temperature: float 
             logits, _ = model(context)
             next_logits = logits[0, -1, :] / temperature
             probs = torch.softmax(next_logits, dim=-1)
-            next_token = torch.multinomial(probs, num_samples=1)
+            next_token = torch.multinomial(probs, num_samples=1).unsqueeze(0)
             idx = torch.cat((idx, next_token), dim=1)
     generated = idx[0].tolist()
-    return corpus.decode(generated)
+    itos = {i: t for i, t in enumerate(corpus.vocab)}
+    return "".join(itos[t] for t in generated)
 
 
 def measure_generation_speed(model, corpus, prompt: str, steps: int = 50) -> float:
@@ -127,7 +128,7 @@ def measure_generation_speed(model, corpus, prompt: str, steps: int = 50) -> flo
         for _ in range(5):
             context = idx[:, -BLOCK:]
             logits, _ = model(context)
-            next_token = torch.argmax(logits[0, -1, :], dim=-1, keepdim=True)
+            next_token = torch.argmax(logits[0, -1, :], dim=-1, keepdim=True).view(1, 1)
             idx = torch.cat((idx, next_token), dim=1)
     if DEVICE == "cuda":
         torch.cuda.synchronize()
@@ -136,7 +137,7 @@ def measure_generation_speed(model, corpus, prompt: str, steps: int = 50) -> flo
         for _ in range(steps):
             context = idx[:, -BLOCK:]
             logits, _ = model(context)
-            next_token = torch.argmax(logits[0, -1, :], dim=-1, keepdim=True)
+            next_token = torch.argmax(logits[0, -1, :], dim=-1, keepdim=True).view(1, 1)
             idx = torch.cat((idx, next_token), dim=1)
     if DEVICE == "cuda":
         torch.cuda.synchronize()
