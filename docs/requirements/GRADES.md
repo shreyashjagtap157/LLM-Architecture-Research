@@ -77,6 +77,11 @@ certification such as Common Criteria; production incident history.
 | Requirement | Commit | Evidence |
 |---|---|---|
 | SP-2 | `32e3f50` | `docs/gate1/REPORT.md`, registry row `gate1-46732696720` |
+
+## Real-corpus GPU training (supporting evidence; no grade maps to GPU training)
+
+Verified on RTX 3050 Laptop GPU (4 GB VRAM, CUDA 12.1 via PyTorch cu121 wheels): dense decoder (d_model=192, n_layer=4, n_head=6, block_size=256, batch_size=32) trained on approved roneneldan/TinyStories revision f54c09fd (360k train / 40k val chars). device=cuda, max GPU utilisation 99%, max temperature 63 °C (under the 80 °C safety cap), val_loss 4.348 → 2.241 (seeds 7/8; repeated seed rejoins at 2.240 after pause/resume at step 100), params 1,842,048, VRAM peak 749.87 MB / 4096 MB, host data RAM ~8 MB (under 512 MB budget), registry_chain_valid=true, pause/resume verified. CPU training refused (`LAB_REQUIRE_GPU=1`, `require_gpu` config; 2 logical cores, below-normal priority). Evidence: `run_real_corpus_tinystories.py`, `lab/train/run.py`, `gpu_smoke.py`, `runs/real-corpus/seed_7.json`, `seed_8.json`, `registry.jsonl`. Honesty note (§5.4): establishes trainability/feasibility on real data, not superiority.
+
 | SP-3 | `f02d55a` | `lab/deployment/tests/test_deployment_contract.py::test_predict_returns_deterministic_response` (greedy decode twice, identical completion_ids and logits_sha256) |
 | SP-4 | `f02d55a` | `lab/train/resume.py` + `lab/train/tests/test_resume.py` (3 tests pass: rejoins curve, corrupt checkpoint starts fresh, missing checkpoint starts fresh) |
 | SP-5 | `f02d55a` | `lab/train/checkpoint.py` + `lab/train/tests/test_checkpoint.py` (5 tests pass: round-trip, bit-flip raises, fallback, both-corrupt raises, missing manifest) |

@@ -270,10 +270,16 @@ def test_hardware_profile_fields_are_sensible():
     assert d["python_version"] == sys.version.split()[0]
     assert d["torch_version"] == torch.__version__
     assert d["platform"]
-    assert d["device_type"] == "cpu"
-    assert d["cuda_available"] is False
-    assert d["cuda_device_count"] == 0
-    assert d["cuda_device_name"] is None
+    assert d["device_type"] in ("cpu", "cuda")
+    assert isinstance(d["cuda_available"], bool)
+    if d["cuda_available"]:
+        assert d["device_type"] == "cuda"
+        assert d["cuda_device_count"] >= 1
+        assert d["cuda_device_name"]
+    else:
+        assert d["device_type"] == "cpu"
+        assert d["cuda_device_count"] == 0
+        assert d["cuda_device_name"] is None
     assert d["measured"] is True
     assert isinstance(d["torch_threads"], int)
     assert d["torch_threads"] >= 1
@@ -288,9 +294,15 @@ def test_hardware_profile_fields_are_sensible():
 
 def test_hardware_profile_reports_cuda_unavailable_on_cpu_runner():
     profile = hardware_profile(measure_matmul=False)
-    assert profile.device_type == "cpu"
-    assert profile.cuda_available is False
-    assert profile.cuda_device_count == 0
+    assert profile.device_type in ("cpu", "cuda")
+    assert isinstance(profile.cuda_available, bool)
+    if profile.cuda_available:
+        assert profile.device_type == "cuda"
+        assert profile.cuda_device_count >= 1
+    else:
+        assert profile.device_type == "cpu"
+        assert profile.cuda_available is False
+        assert profile.cuda_device_count == 0
 
 
 def test_hardware_profile_serialisation_is_json_friendly():

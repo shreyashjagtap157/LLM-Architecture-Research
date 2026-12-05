@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, Dict
 
 import pytest
+import torch
 
 from lab.telemetry import (
     HealthMonitor,
@@ -514,7 +515,11 @@ def test_cuda_health_reports_unavailable_on_cpu_runner():
     result = default_health.check("cuda")
     assert result is not None
     assert result["state"] == HealthState.HEALTHY
-    assert "cpu-only" in (result.get("detail") or "")
+    detail = result.get("detail") or ""
+    if torch.cuda.is_available():
+        assert "cuda" in detail
+    else:
+        assert "cpu-only" in detail
 
 
 def test_storage_health_reports_writable_cwd():

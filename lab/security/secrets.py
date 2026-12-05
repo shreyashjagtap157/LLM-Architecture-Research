@@ -27,6 +27,10 @@ PATTERNS = [
     re.compile(r"sk-[A-Za-z0-9]{20,}"),                              # generic sk- prefixed secret
 ]
 
+# Files larger than this are not scanned: they are either data artifacts (not
+# source) or large enough that reading them whole risks exhausting host RAM.
+MAX_SCAN_BYTES = 50 * 1024 * 1024  # 50 MB
+
 
 def _is_excluded(path: Path) -> bool:
     parts = set(path.parts)
@@ -36,6 +40,7 @@ def _is_excluded(path: Path) -> bool:
     # patterns as string literals); CI secret scanning covers it separately.
     excluded = {
         ".venv", ".git", "__pycache__", "results", "history", "inputs",
+        "datasets",
     }
     # lab/security/ contains the scanner source and test fixtures (secret
     # patterns as string literals); CI secret scanning covers it separately.
@@ -56,6 +61,8 @@ def scan_file(path: Path) -> List[str]:
     if _is_excluded(path):
         return []
     try:
+        if path.stat().st_size > MAX_SCAN_BYTES:
+            return []
         text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
         return []
