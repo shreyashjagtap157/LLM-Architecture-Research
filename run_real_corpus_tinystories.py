@@ -52,6 +52,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import torch
 
+# Apply resource limits AFTER torch imports (set_num_threads needs torch loaded).
+from lab.resource_limits import apply_limits, guard_host_ram
+
+_applied = apply_limits()
+print(f"Resource limits applied: {_applied}")
+guard_host_ram()  # abort if host RAM already over budget
+
 from lab.config import LabConfig
 from lab.data.synthetic import SyntheticCorpus
 from lab.experiment import run_experiment

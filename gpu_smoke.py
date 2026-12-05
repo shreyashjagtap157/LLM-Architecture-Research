@@ -27,6 +27,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import torch
 
+# Apply resource limits AFTER torch imports.
+from lab.resource_limits import apply_limits, guard_host_ram
+
+_applied = apply_limits()
+print(f"Resource limits applied: {_applied}")
+guard_host_ram()
+
 from lab.config import LabConfig
 from lab.data.synthetic import SyntheticCorpus
 from lab.models.dense import DenseDecoder
