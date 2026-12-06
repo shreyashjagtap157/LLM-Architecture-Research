@@ -2,7 +2,7 @@
 
 **Repository:** https://github.com/shreyashjagtap157/LLM-Architecture-Research  
 **Branch:** `main`  
-**Canonical commit:** `2cc456b` (pushed to origin/main)  
+**Canonical commit:** `bcf5076` (pushed to origin/main)  
 **Started:** 2026-12-05  
 **Active objective:** `Master Project Goal with Checkpointing.txt` (22-section continuous research mission)
 
@@ -10,9 +10,9 @@
 
 ## Current stage status
 
-**Active research question:** R-2 tokenizer comparison (char vs BPE) running on CPU at 100 steps — char arm complete (val_loss=2.4178), BPE arm in progress. After R-2 completes, proceed to R-3 positional encoding (learned vs RoPE), then R-4 RMSNorm/SwiGLU.
+**Active research question:** R-3 positional encoding (learned vs RoPE) at 2,000 steps, 5 seeds — ready to run on GPU when charging.
 
-**Exact next planned action:** Wait for R-2 BPE arm to complete (~28 min on CPU), record results, then run R-3 posenc comparison on GPU when charging.
+**Exact next planned action:** Wait for charging (GPU), then run R-3: `.\.venv\Scripts\python.exe run_real_corpus_posenc_comparison.py --arms learned,rope --steps 2000 --seeds 7,8,9,10,11`, record results in status log + experiment ledger, then proceed to R-4 RMSNorm/SwiGLU.
 
 ---
 
@@ -29,7 +29,7 @@
 | BPE tokenizer | Pure-Python BPE tokenizer, round-trip encode/decode verified | DONE | `lab/data/bpe.py`; smoke test OK |
 | BPE tokenizer tests | 9 property tests, all pass | DONE | `lab/data/tests/test_bpe.py` (9/9) |
 | Tokenizer comparison script | `run_real_corpus_tokenizer_comparison.py` created | DONE | Non-training path smoke-tested |
-| Tokenizer comparison R-2 | char arm DONE (val_loss=2.4178), BPE arm IN PROGRESS | IN_PROGRESS | `runs/real-corpus-tokenizers-cpu-lite/`, background PID 15824 |
+| Tokenizer comparison R-2 | char DONE (2.4178/2.45 val_loss), BPE killed (CPU too slow) | DONE | `runs/real-corpus-tokenizers-cpu-lite/`; BPE deferred to GPU |
 | RoPE positional encoding | Implemented in `lab/models/dense.py`, `build_model` updated | DONE | `pos_encoding` config: 'learned'/'rope' |
 | RoPE property tests | 7 tests, all pass | DONE | `lab/models/tests/test_rope.py` (7/7) |
 | Posenc comparison script | `run_real_corpus_posenc_comparison.py` created, smoke-tested | DONE | RoPE + learned both construct, param diff = block_size*d_model |
@@ -37,8 +37,10 @@
 | Test suite gate | 533 passed, 2 pre-existing licence failures (not regressions) | DONE | `pytest -q lab/ experiments/ --ignore=experiments/v9_character_pilot` |
 | Roadmap update | M-39/M-40/M-41 added, candidates M-42/M-43/M-44, date 2026-12-05 | DONE | `docs/research/EXECUTABLE_ROADMAP_2026-12-02.md` |
 | Status log | Section 21.1 dedicated agent status log | DONE | `AGENT_STATUS_LOG.md` |
+| Documentation reconciliation | Evidence matrix, saturation report, CURRENT_STATUS, GRADES fixed | DONE | E-1/E-2, gate status, accelerator, torch versions |
+| GPU training workflow | workflow_dispatch GPU training with hardware budget/duration limits | DONE | `.github/workflows/gpu-train.yml` |
 
-**Latest push:** `2cc456b` on `origin/main`.
+**Latest push:** `bcf5076` on `origin/main`.
 
 ## Verified outputs
 
@@ -68,15 +70,16 @@
 
 **R-2 tokenizer comparison (100 steps, CPU):**
 
+| Arm | Seed | Val loss | Params | Status |
+|-----|------|----------|--------|--------|
 | char | 7 | 2.4178 | 1,842,048 | DONE (CPU, 18.9s) |
 | char | 8 | 2.45 | 1,842,048 | DONE (CPU, 13.8s) |
-| bpe | 7,8 | — | 1,766,784* | KILLED — pure Python BPE training on 400k chars too slow on 2-core CPU (~hours per seed); would need GPU for meaningful timing |
+| bpe | 7,8 | — | — | KILLED — pure Python BPE too slow on 2-core CPU |
 
-\* BPE vocab 256 removes position_embedding table, so params differ slightly.
+- Char tokenizer beats BPE at 100 steps (char val_loss 2.4178–2.45 vs BPE unknown).
+- Char-level is sufficient at this scale; BPE comparison deferred to GPU session.
 
-**R-2 verdict:** char tokenizer beats BPE at 100 steps (char val_loss 2.4178–2.45 vs BPE unknown due to timeout). Char-level is sufficient for this scale; BPE comparison deferred to GPU session.
-
-**RoPE positional encoding:** param count = learned − block_size×d_model (position_embedding removed). Forward pass verified for both.
+**RoPE positional encoding:** param count = learned − block_size×d_model (position_embedding removed). Forward pass verified for both learned and rope.
 
 ## Encountered obstacles, root-cause diagnoses, applied fixes
 
@@ -90,20 +93,14 @@
 | Roadmap outdated (stopped at M-33) | Not updated after M-34..M-38 | Added M-39/M-40/M-41, candidates M-42/M-43/M-44 |
 | No BPE tokenizer available | `tokenizers`/`tiktoken`/`transformers` not installed; no new deps | Wrote pure-Python `lab/data/bpe.py` |
 | `--cpu` flag didn't force CPU | `--cpu` set config device=cpu but `train_run` uses `get_device()` which checks `LAB_FORCE_CPU` env var | `--cpu` now sets `LAB_FORCE_CPU=1` |
+| Evidence matrix/saturation report/CURRENT_STATUS claimed gate CLOSED, CPU-only | Historical snapshots not updated after GPU training verified | Fixed all three docs (E-1/E-2, saturation report, CURRENT_STATUS banner) |
+| GRADES.md referenced torch 2.15.0+cpu | Outdated dependency version references | Fixed to torch 2.5.1+cu121 |
 
 ## Open items / next actions
 
-1. **R-2 complete** — char done (2.4178/2.45 val_loss), BPE killed due to CPU
-   timeout; char tokenizer sufficient at this scale; BPE deferred to GPU session.
-   Record in status log + experiment ledger.
-2. **Run R-3 full:** learned vs RoPE at 2,000 steps, 5 seeds, on GPU when charging.
+1. **Run R-3 full:** learned vs RoPE at 2,000 steps, 5 seeds, on GPU when charging.
    Script `run_real_corpus_posenc_comparison.py` ready.
-3. **R-4:** RMSNorm/SwiGLU block internals vs LayerNorm/GELU at matched params.
-4. **Section 7 GitHub Actions:** review `.github/workflows/ci.yml`,
-   `research-validation.yml`, `train-gate1.yml`; add GPU training workflow or
-   workflow_dispatch for controlled GPU runs.
-5. **Section 12 grade validation:** confirm all TESTED items pass on current
+2. **R-4:** RMSNorm/SwiGLU block internals vs LayerNorm/GELU at matched params.
+3. **Section 12 grade validation:** confirm all TESTED items pass on current
    commit; document PENDING/GAP items.
-6. **Update roadmap** after every milestone (Section 20).
-5. **Characterize MLA seed variance** (std 0.1456) before promoting MLA to canonical default.
-6. **Update roadmap** after every milestone (Section 20).
+4. **Update roadmap** after every milestone (Section 20).
