@@ -144,6 +144,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(f"arms must be a subset of {sorted(KV_BYTES)}")
 
     if use_cpu:
+        os.environ["LAB_FORCE_CPU"] = "1"  # ensure get_device() returns CPU
         _apply_cpu_limits()
         corpus = _load_real_corpus()
         device = "cpu"

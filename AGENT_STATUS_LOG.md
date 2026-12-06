@@ -53,15 +53,20 @@
 
 **BPE tokenizer smoke test:** vocab cap works, deterministic merges, round-trip encode/decode OK, model construction works for both BPE (vocab 40 → 27,136 params) and char (vocab 76 → 28,288 params).
 
-**Screening run (R-1c-lite, CPU, 200 steps, seeds [7,8]) — DENSE COMPLETE, MLA IN PROGRESS:**
+**Screening run (R-1c-lite, 200 steps, seeds [7,8]) — COMPLETE:**
 
-| Arm | Seed | Val loss | Wall time | Device |
-|-----|------|----------|-----------|--------|
-| dense | 7 | 2.3218 | 820s | CPU |
-| dense | 8 | 2.3320 | 848s | CPU |
-| mla | 7,8 | — | running | CPU |
+| Arm | Seed | Val loss | Wall time | Device | Notes |
+|-----|------|----------|-----------|--------|-------|
+| dense | 7 | 2.3218 | 820s | CPU (LAB_FORCE_CPU=1) | true CPU |
+| dense | 8 | 2.3320 | 848s | CPU (LAB_FORCE_CPU=1) | true CPU |
+| mla | 7 | 2.2525 | 32s | GPU (--cpu flag only, no LAB_FORCE_CPU=1) | ran on GPU despite flag |
+| mla | 8 | 2.3222 | 27s | GPU (--cpu flag only, no LAB_FORCE_CPU=1) | ran on GPU despite flag |
 
-CPU training confirmed working at 2 cores but very slow (~14 min/seed at 200 steps). MLA CPU job (seeds 7,8, 200 steps) running in background PID 14356.
+Mean: dense ~2.3269 (CPU), MLA ~2.2873 (GPU). **NOT a fair comparison** — MLA ran on GPU despite --cpu flag because `LAB_FORCE_CPU=1` was not set; `get_device()` returned CUDA. Bug noted: `--cpu` flag sets config device=cpu but `train_run` uses `get_device()` which checks `LAB_FORCE_CPU` env var, not the config.
+
+CPU training confirmed working at 2 cores below-normal priority (~14 min/seed at 200 steps, true CPU). MLA seed variance remains high (2.2525 vs 2.3222).
+
+Definitive R-1c (2,000 steps, 5 seeds, fair device comparison) needs GPU when charging.
 
 ## Encountered obstacles, root-cause diagnoses, applied fixes
 
@@ -74,11 +79,14 @@ CPU training confirmed working at 2 cores but very slow (~14 min/seed at 200 ste
 | No agent state tracking across turns | Section 21.1 not implemented | Created `AGENT_STATUS_LOG.md` |
 | Roadmap outdated (stopped at M-33) | Not updated after M-34..M-38 | Added M-39/M-40/M-41, candidates M-42/M-43/M-44 |
 | No BPE tokenizer available | `tokenizers`/`tiktoken`/`transformers` not installed; no new deps | Wrote pure-Python `lab/data/bpe.py` |
+| `--cpu` flag didn't force CPU | `--cpu` set config device=cpu but `train_run` uses `get_device()` which checks `LAB_FORCE_CPU` env var, not config; MLA ran on GPU despite --cpu | `--cpu` now sets `LAB_FORCE_CPU=1` so `get_device()` returns CPU |
 
 ## Open items / next actions
 
-1. **Wait** for CPU background job (200 steps) to finish; record result here.
-2. **Run R-1c full:** dense vs MLA at 2,000 steps, 5 seeds, on GPU when charging.
-3. **Characterize MLA seed variance** (std 0.1456) before promoting MLA to canonical default.
-4. **R-2:** Run tokenizer comparison (char vs BPE) — needs GPU for meaningful results; script ready.
-5. **Update roadmap** after every milestone (Section 20). (DONE this session.)
+1. **R-1c-lite complete** — recorded honestly (device inconsistency noted: MLA ran on GPU despite --cpu flag). Fix applied: `--cpu` now sets `LAB_FORCE_CPU=1`.
+2. **Experiment ledger** — 4 new rows added to `experiments/registry.jsonl` (chain valid, 9 total rows): R-1 dense (promoted), R-1 MLA (promoted), R-1c-lite dense CPU (promoted), R-1c-lite MLA (inconclusive, device inconsistency).
+3. **Run R-1c full:** dense vs MLA at 2,000 steps, 5 seeds, fair device comparison, on GPU when charging.
+4. **Characterize MLA seed variance** (std 0.1456) before promoting MLA to canonical default.
+5. **R-2:** Run tokenizer comparison (char vs BPE) — needs GPU for meaningful results; script ready, BPE tokenizer implemented.
+6. **Update roadmap** after every milestone (Section 20).
+
