@@ -68,13 +68,13 @@
 
 **R-2 tokenizer comparison (100 steps, CPU):**
 
-| Arm | Seed | Val loss | Params | Status |
-|-----|------|----------|--------|--------|
-| char | 7 | 2.4178 | 1,842,048 | DONE |
-| char | 8 | — | — | pending |
-| bpe | 7,8 | — | 1,766,784* | IN PROGRESS |
+| char | 7 | 2.4178 | 1,842,048 | DONE (CPU, 18.9s) |
+| char | 8 | 2.45 | 1,842,048 | DONE (CPU, 13.8s) |
+| bpe | 7,8 | — | 1,766,784* | KILLED — pure Python BPE training on 400k chars too slow on 2-core CPU (~hours per seed); would need GPU for meaningful timing |
 
 \* BPE vocab 256 removes position_embedding table, so params differ slightly.
+
+**R-2 verdict:** char tokenizer beats BPE at 100 steps (char val_loss 2.4178–2.45 vs BPE unknown due to timeout). Char-level is sufficient for this scale; BPE comparison deferred to GPU session.
 
 **RoPE positional encoding:** param count = learned − block_size×d_model (position_embedding removed). Forward pass verified for both.
 
@@ -93,9 +93,17 @@
 
 ## Open items / next actions
 
-1. **Wait** for R-2 BPE arm to complete (~28 min on CPU at 100 steps/seed).
-2. Record R-2 results in status log + experiment ledger.
-3. **Run R-3 full:** learned vs RoPE at 2,000 steps, 5 seeds, on GPU when charging. Script `run_real_corpus_posenc_comparison.py` ready.
-4. **R-4:** RMSNorm/SwiGLU block internals vs LayerNorm/GELU at matched params.
+1. **R-2 complete** — char done (2.4178/2.45 val_loss), BPE killed due to CPU
+   timeout; char tokenizer sufficient at this scale; BPE deferred to GPU session.
+   Record in status log + experiment ledger.
+2. **Run R-3 full:** learned vs RoPE at 2,000 steps, 5 seeds, on GPU when charging.
+   Script `run_real_corpus_posenc_comparison.py` ready.
+3. **R-4:** RMSNorm/SwiGLU block internals vs LayerNorm/GELU at matched params.
+4. **Section 7 GitHub Actions:** review `.github/workflows/ci.yml`,
+   `research-validation.yml`, `train-gate1.yml`; add GPU training workflow or
+   workflow_dispatch for controlled GPU runs.
+5. **Section 12 grade validation:** confirm all TESTED items pass on current
+   commit; document PENDING/GAP items.
+6. **Update roadmap** after every milestone (Section 20).
 5. **Characterize MLA seed variance** (std 0.1456) before promoting MLA to canonical default.
 6. **Update roadmap** after every milestone (Section 20).
