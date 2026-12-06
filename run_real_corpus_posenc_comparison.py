@@ -186,6 +186,7 @@ def main(argv: list[str] | None = None) -> int:
             completed_chunks.sort()
             completed_set = set()
             for start_s, end_s, d in completed_chunks:
+                d = Path(d)
                 for s in seeds:
                     if not (d / f"seed_{s}.json.ckpt").exists():
                         completed_set.discard((start_s, end_s))
