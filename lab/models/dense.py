@@ -103,14 +103,79 @@ class MLP(nn.Module):
         return self.dropout(self.proj(F.gelu(self.fc(x))))
 
 
-class Block(nn.Module):
-    def __init__(self, d_model: int, n_head: int, block_size: int, dropout: float = 0.0,
-                 use_rope: bool = False) -> None:
+class RMSNorm(nn.Module):
+    """Root-mean-square layer normalization (parameter-free alternative to
+    LayerNorm).
+
+    Normalizes by RMS instead of mean/variance, uses a single learnable gain
+    parameter (no bias).  Fewer parameters than LayerNorm at matched width
+    (d_model vs 2*d_model), commonly used in modern decoder architectures
+    (e.g. LLaMA, PaLM).
+    """
+
+    def __init__(self, d_model: int, eps: float = 1e-6) -> None:
         super().__init__()
-        self.ln_1 = nn.LayerNorm(d_model)
-        self.attn = CausalSelfAttention(d_model, n_head, block_size, dropout, use_rope=use_rope)
-        self.ln_2 = nn.LayerNorm(d_model)
-        self.mlp = MLP(d_model, dropout)
+        self.eps = eps
+        self.weight = nn.Parameter(torch.ones(d_model))
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        variance = x.pow(2).mean(dim=-1, keepdim=True)
+        x = x * torch.rsqrt(variance + self.eps)
+        return self.weight * x
+
+
+class SwiGLU(nn.Module):
+    """SwiGLU feed-forward block (parameter-free gated alternative to GELU MLP).
+
+    Splits the hidden projection into gate and value paths, applies SiLU to the
+    gate, multiplies element-wise with the value, then projects down.  Roughly
+    4/3 the parameters of a GELU MLP at matched width (2x hidden projection +
+    down projection vs 1x hidden + down), widely used in modern decoder
+    architectures (e.g. LLaMA, PaLM, PaLM 2).
+    """
+
+    def __init__(self, d_model: int, dropout: float = 0.0) -> None:
+        super().__init__()
+        hidden = 4 * d_model
+        self.fc_gate = nn.Linear(d_model, hidden, bias=False)
+        self.fc_val = nn.Linear(d_model, hidden, bias=False)
+        self.proj = nn.Linear(hidden, d_model, bias=False)
+        self.dropout = nn.Dropout(dropout)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        gate = F.silu(self.fc_gate(x))
+        val = self.fc_val(x)
+        return self.dropout(self.proj(gate * val))
+
+
+class Block(nn.Module):
+    def __init__(
+        self,
+        d_model: int,
+        n_head: int,
+        block_size: int,
+        dropout: float = 0.0,
+        use_rope: bool = False,
+        norm_type: str = "layer",
+        mlp_type: str = "gelu",
+    ) -> None:
+        super().__init__()
+        if norm_type == "layer":
+            self.ln_1 = nn.LayerNorm(d_model)
+            self.ln_2 = nn.LayerNorm(d_model)
+        elif norm_type == "rms":
+            self.ln_1 = RMSNorm(d_model)
+            self.ln_2 = RMSNorm(d_model)
+        else:
+            raise ValueError(f"unknown norm_type: {norm_type!r}")
+        self.attn = CausalSelfAttention(d_model, n_head, block_size, dropout,
+                                        use_rope=use_rope)
+        if mlp_type == "gelu":
+            self.mlp = MLP(d_model, dropout)
+        elif mlp_type == "swiglu":
+            self.mlp = SwiGLU(d_model, dropout)
+        else:
+            raise ValueError(f"unknown mlp_type: {mlp_type!r}")
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         x = x + self.attn(self.ln_1(x))
@@ -120,12 +185,14 @@ class Block(nn.Module):
 class DenseDecoder(nn.Module):
     """Decoder-only Transformer: embedding -> N blocks -> norm -> lm_head.
 
-    Supports two positional encodings:
+    Supports configurable internals for ablation studies:
 
-    - ``"learned"``: learned position embedding table (default, matches v10).
-    - ``"rope"``: rotary positional embeddings applied inside attention; adds
-      no learnable parameters, so parameter count is identical to learned at
-      matched width.
+    - ``pos_encoding``: ``"learned"`` (default, learned position table) or
+      ``"rope"`` (rotary positional embeddings, adds no parameters).
+    - ``block_norm``: ``"layer"`` (default, LayerNorm) or ``"rms"`` (RMSNorm,
+      single gain parameter, no bias).
+    - ``block_mlp``: ``"gelu"`` (default, GELU MLP) or ``"swiglu"`` (gated
+      linear unit, ~4/3 parameters of GELU MLP).
     """
 
     def __init__(
@@ -137,10 +204,14 @@ class DenseDecoder(nn.Module):
         d_model: int = 192,
         dropout: float = 0.0,
         pos_encoding: str = "learned",
+        block_norm: str = "layer",
+        block_mlp: str = "gelu",
     ) -> None:
         super().__init__()
         self.block_size = block_size
         self.pos_encoding = pos_encoding
+        self.block_norm = block_norm
+        self.block_mlp = block_mlp
         self.token_embedding = nn.Embedding(vocab_size, d_model)
         if pos_encoding == "learned":
             self.position_embedding = nn.Embedding(block_size, d_model)
@@ -150,7 +221,8 @@ class DenseDecoder(nn.Module):
             raise ValueError(f"unknown pos_encoding: {pos_encoding!r}")
         use_rope = pos_encoding == "rope"
         self.blocks = nn.ModuleList(
-            [Block(d_model, n_head, block_size, dropout, use_rope=use_rope)
+            [Block(d_model, n_head, block_size, dropout, use_rope=use_rope,
+                   norm_type=block_norm, mlp_type=block_mlp)
              for _ in range(n_layer)]
         )
         self.ln_f = nn.LayerNorm(d_model)

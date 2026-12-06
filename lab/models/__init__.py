@@ -51,6 +51,8 @@ def build_model(config: LabConfig, vocab_size: int, seed: int = 0):
         d_model=int(model_cfg.pop("d_model", 192)),
         dropout=float(model_cfg.pop("dropout", 0.0)),
         pos_encoding=str(model_cfg.pop("pos_encoding", "learned")),
+        block_norm=str(model_cfg.pop("block_norm", "layer")),
+        block_mlp=str(model_cfg.pop("block_mlp", "gelu")),
     )
     torch.manual_seed(seed)
     if family == "dense":

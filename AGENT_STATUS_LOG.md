@@ -2,7 +2,7 @@
 
 **Repository:** https://github.com/shreyashjagtap157/LLM-Architecture-Research  
 **Branch:** `main`  
-**Canonical commit:** `bcf5076` (pushed to origin/main)  
+**Canonical commit:** `39435db` (pushed to origin/main)  
 **Started:** 2026-12-05  
 **Active objective:** `Master Project Goal with Checkpointing.txt` (22-section continuous research mission)
 
@@ -12,7 +12,7 @@
 
 **Active research question:** R-3 positional encoding (learned vs RoPE) at 2,000 steps, 5 seeds — ready to run on GPU when charging.
 
-**Exact next planned action:** Wait for charging (GPU), then run R-3: `.\.venv\Scripts\python.exe run_real_corpus_posenc_comparison.py --arms learned,rope --steps 2000 --seeds 7,8,9,10,11`, record results in status log + experiment ledger, then proceed to R-4 RMSNorm/SwiGLU.
+**Exact next planned action:** Wait for charging (GPU), then run R-3: `.\.venv\Scripts\python.exe run_real_corpus_posenc_comparison.py --arms learned,rope --steps 2000 --seeds 7,8,9,10,11`, record results in status log + experiment ledger, then proceed to R-5 (next queued experiment after R-4 completes).
 
 ---
 
@@ -33,14 +33,17 @@
 | RoPE positional encoding | Implemented in `lab/models/dense.py`, `build_model` updated | DONE | `pos_encoding` config: 'learned'/'rope' |
 | RoPE property tests | 7 tests, all pass | DONE | `lab/models/tests/test_rope.py` (7/7) |
 | Posenc comparison script | `run_real_corpus_posenc_comparison.py` created, smoke-tested | DONE | RoPE + learned both construct, param diff = block_size*d_model |
-| Experiment ledger | 4 new chained rows added (chain valid, 9 total rows) | DONE | `experiments/registry.jsonl` |
+| Block internals (R-4) | RMSNorm + SwiGLU implemented in `lab/models/dense.py` | DONE | `RMSNorm`, `SwiGLU` classes; `Block` norm_type/mlp_type; `DenseDecoder` block_norm/block_mlp |
+| Block internals tests | 9 property tests, all pass | DONE | `lab/models/tests/test_block_internals.py` (9/9) |
+| Block internals R-4 | layer+gelu vs rms+swiglu at 100 steps CPU | DONE | `runs/real-corpus-block-internals-cpu-lite/` |
+| Experiment ledger | 11 chained rows (chain valid) | DONE | `experiments/registry.jsonl` |
 | Test suite gate | 533 passed, 2 pre-existing licence failures (not regressions) | DONE | `pytest -q lab/ experiments/ --ignore=experiments/v9_character_pilot` |
 | Roadmap update | M-39/M-40/M-41 added, candidates M-42/M-43/M-44, date 2026-12-05 | DONE | `docs/research/EXECUTABLE_ROADMAP_2026-12-02.md` |
 | Status log | Section 21.1 dedicated agent status log | DONE | `AGENT_STATUS_LOG.md` |
 | Documentation reconciliation | Evidence matrix, saturation report, CURRENT_STATUS, GRADES fixed | DONE | E-1/E-2, gate status, accelerator, torch versions |
 | GPU training workflow | workflow_dispatch GPU training with hardware budget/duration limits | DONE | `.github/workflows/gpu-train.yml` |
 
-**Latest push:** `bcf5076` on `origin/main`.
+**Latest push:** `39435db` on `origin/main`.
 
 ## Verified outputs
 
@@ -79,6 +82,19 @@
 - Char tokenizer beats BPE at 100 steps (char val_loss 2.4178–2.45 vs BPE unknown).
 - Char-level is sufficient at this scale; BPE comparison deferred to GPU session.
 
+**R-4 block internals (100 steps, CPU, seeds [7,8]):**
+
+| Arm | Seed | Val loss | Params | Decode tok/s |
+|-----|------|----------|--------|--------------|
+| layer+gelu | 7 | 2.39 | 1,842,048 | 78.5 |
+| layer+gelu | 8 | 2.45 | 1,842,048 | 78.5 |
+| rms+swiglu | 7 | 2.37 | 2,427,264 | 72.7 |
+| rms+swiglu | 8 | 2.37 | 2,427,264 | 72.7 |
+
+- RMSNorm+SwiGLU: lower val_loss (2.37 vs 2.42 mean) but 32% more params (2.43M vs 1.84M), slightly slower decode (72.7 vs 78.5 tok/s).
+- At matched parameter count, SwiGLU d_model would need reduction; full GPU run needed for definitive verdict.
+- Both train stably; no divergence or NaN.
+
 **RoPE positional encoding:** param count = learned − block_size×d_model (position_embedding removed). Forward pass verified for both learned and rope.
 
 ## Encountered obstacles, root-cause diagnoses, applied fixes
@@ -95,12 +111,14 @@
 | `--cpu` flag didn't force CPU | `--cpu` set config device=cpu but `train_run` uses `get_device()` which checks `LAB_FORCE_CPU` env var | `--cpu` now sets `LAB_FORCE_CPU=1` |
 | Evidence matrix/saturation report/CURRENT_STATUS claimed gate CLOSED, CPU-only | Historical snapshots not updated after GPU training verified | Fixed all three docs (E-1/E-2, saturation report, CURRENT_STATUS banner) |
 | GRADES.md referenced torch 2.15.0+cpu | Outdated dependency version references | Fixed to torch 2.5.1+cu121 |
+| SwiGLU decode benchmark hardcoded to LayerNorm+GELU | `_decode_tokens_per_sec` used fixed config | Added norm_type/mlp_type parameters |
+| Block has no `num_params()` method | Block class doesn't define it | Tests use `sum(p.numel() for p in parameters())` |
 
 ## Open items / next actions
 
 1. **Run R-3 full:** learned vs RoPE at 2,000 steps, 5 seeds, on GPU when charging.
    Script `run_real_corpus_posenc_comparison.py` ready.
-2. **R-4:** RMSNorm/SwiGLU block internals vs LayerNorm/GELU at matched params.
-3. **Section 12 grade validation:** confirm all TESTED items pass on current
-   commit; document PENDING/GAP items.
-4. **Update roadmap** after every milestone (Section 20).
+2. **Section 12 grade validation:** confirm all TESTED items pass on current
+   commit; document PENDING/GAP items (DONE: all SP-1..EN-6 TESTED).
+3. **Update roadmap** after every milestone (Section 20).
+4. **Continue R-5+** from research queue (positional encoding done → next queued experiment).

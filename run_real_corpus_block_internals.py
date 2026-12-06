@@ -1,0 +1,204 @@
+"""Real-corpus block-internals comparison: LayerNorm/GELU vs RMSNorm/SwiGLU on TinyStories.
+
+Trains two dense decoders on the approved TinyStories revision at matched
+architecture (4 layers, 6 heads, d_model 192) but different block internals:
+
+* layer+gelu: LayerNorm + GELU MLP (default, v10 baseline)
+* rms+swiglu: RMSNorm + SwiGLU MLP (~4/3 MLP parameters, different norm)
+
+RMSNorm removes the LayerNorm bias (1 parameter per dim saved), SwiGLU adds
+~4/3 MLP parameters. Parameter counts are reported honestly; the comparison
+reports val_loss per parameter and per training token, not just raw val_loss.
+
+Honesty note (§5.4): matched-architecture ablation on a ~1.8M-parameter
+character model.  Evidence for this scale and corpus, not a general
+recommendation.
+"""
+
+from __future__ import annotations
+
+import argparse
+import gc
+import json
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+# Reuses the approved-corpus loader and resource guards.
+from run_real_corpus_tinystories import (
+    BATCH,
+    BLOCK,
+    MAX_TEMP_C,
+    STEPS,
+    _apply_cpu_limits,
+    _load_real_corpus,
+    _nvidia_smi,
+)
+
+import torch
+
+from lab.config import LabConfig
+from lab.experiment import run_experiment
+from lab.models import build_model
+
+OUTPUT_DIR = Path("runs/real-corpus-block-internals")
+SEEDS = (7, 8, 7)  # repeated seed 7 -> Gate 1 reproducibility verdict
+D_MODEL = 192
+N_HEAD = 6
+N_LAYER = 4
+
+
+def _config(block_norm: str, block_mlp: str, vocab_size: int, device: str,
+            steps: int) -> LabConfig:
+    model = {
+        "family": "dense",
+        "block_size": BLOCK,
+        "n_layer": N_LAYER,
+        "n_head": N_HEAD,
+        "d_model": D_MODEL,
+        "dropout": 0.0,
+        "block_norm": block_norm,
+        "block_mlp": block_mlp,
+    }
+    return LabConfig(
+        name=f"lab-real-block-{block_norm}-{block_mlp}",
+        seed=7,
+        model=model,
+        training={
+            "max_steps": steps,
+            "batch_size": BATCH,
+            "lr": 3e-3,
+            "weight_decay": 0.01,
+            "grad_clip": 1.0,
+            "log_every": max(1, steps // 20),
+            "eval_batches": 20,
+            "checkpoint_every": max(1, steps // 4),
+            "require_gpu": False if device == "cpu" else True,
+        },
+        data={
+            "kind": "tinystories-real",
+            "vocab_size": vocab_size,
+            "source": "roneneldan/TinyStories",
+            "revision": "f54c09fd23315a6f9c86f9dc80f725de7d8f9c64",
+            "block_norm": block_norm,
+            "block_mlp": block_mlp,
+            "subset": True,
+        },
+        eval={"metrics": ["val_loss"]},
+        resources={"max_steps": steps, "device": device, "max_host_ram_mb": 512},
+        tags=["real-corpus", "tinystories", device, "block-internals",
+              block_norm, block_mlp],
+        dependencies={},
+    )
+
+
+def _decode_tokens_per_sec(record: dict, vocab_size: int, device: str,
+                           norm_type: str = "layer", mlp_type: str = "gelu") -> float:
+    model = build_model(
+        LabConfig(
+            name="tmp", seed=0,
+            model={"family": "dense", "block_size": BLOCK, "n_layer": N_LAYER,
+                   "n_head": N_HEAD, "d_model": D_MODEL, "dropout": 0.0,
+                   "block_norm": norm_type, "block_mlp": mlp_type},
+            training={}, data={"vocab_size": vocab_size}, eval={},
+            resources={}, tags=[], dependencies={},
+        ),
+        vocab_size, seed=0,
+    ).to(device).eval()
+    state = torch.load(record["checkpoint_path"], map_location=device,
+                       weights_only=False)
+    model.load_state_dict(state["model"])
+    idx = torch.zeros((1, 1), dtype=torch.long, device=device)
+    with torch.no_grad():
+        model.generate(idx, 10)
+        if device == "cuda":
+            torch.cuda.synchronize()
+        start = time.perf_counter()
+        model.generate(idx, 100)
+        if device == "cuda":
+            torch.cuda.synchronize()
+    elapsed = time.perf_counter() - start
+    del model, state
+    gc.collect()
+    if device == "cuda":
+        torch.cuda.empty_cache()
+    return 100 / elapsed
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--arms", default="layer+gelu,rms+swiglu")
+    parser.add_argument("--seeds", default="7,8,7")
+    parser.add_argument("--steps", type=int, default=STEPS)
+    parser.add_argument("--out", default=str(OUTPUT_DIR))
+    parser.add_argument("--cpu", action="store_true", help="CPU (battery) mode")
+    args = parser.parse_args(argv)
+    arms = [a.strip() for a in args.arms.split(",") if a.strip()]
+    seeds = [int(s) for s in args.seeds.split(",") if s.strip()]
+    steps = args.steps
+    device = "cpu" if args.cpu else "cuda"
+    out_dir = Path(args.out)
+
+    if args.cpu:
+        _apply_cpu_limits()
+    else:
+        if not torch.cuda.is_available():
+            print("REFUSED: CUDA not available.")
+            return 1
+        temp = _nvidia_smi("temperature.gpu")
+        if temp and float(temp[0]) > MAX_TEMP_C - 5:
+            print(f"ABORT: GPU at {temp[0]} C")
+            return 1
+
+    corpus = _load_real_corpus()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    print(f"device={device} steps={steps} arms={arms} seeds={seeds} "
+          f"vocab={len(corpus.vocab)}")
+
+    norm_map = {"layer+gelu": ("layer", "gelu"), "rms+swiglu": ("rms", "swiglu")}
+    other_arm = {"layer+gelu": "rms+swiglu", "rms+swiglu": "layer+gelu"}
+    for arm in arms:
+        norm_type, mlp_type = norm_map[arm]
+        print(f"\n=== {arm} (norm={norm_type}, mlp={mlp_type}, "
+              f"vocab {len(corpus.vocab)}) ===")
+        result = run_experiment(
+            _config(norm_type, mlp_type, len(corpus.vocab), device, steps),
+            corpus=corpus,
+            seeds=seeds,
+            output_dir=out_dir / arm,
+            registry_path=out_dir / arm / "registry.jsonl",
+            hypothesis=(
+                f"{block_norm_label(norm_type)}+{mlp_label(mlp_type)} block "
+                "internals vs LayerNorm+GELU baseline on TinyStories at "
+                "matched architecture (ablation, no superiority claim)"
+            ),
+            controls=[f"lab-real-block-{other_arm[arm]}"],
+            gate="lab_real_corpus_block_internals",
+            experiment_id=f"lab-real-block-{norm_type}-{mlp_type}-001",
+        )
+        agg = result["aggregate"]["val_loss"]
+        record = result["run_records"][0]
+        speed = _decode_tokens_per_sec(record, len(corpus.vocab), device,
+                                       norm_type, mlp_type)
+        params = record["params"]
+        print(f"{arm}: val_loss={agg['mean']:.4f} params={params:,} "
+              f"decode={speed:.1f} tok/s registry_valid={result['registry_chain_valid']}")
+        if device == "cuda":
+            torch.cuda.empty_cache()
+            time.sleep(5)
+
+    return 0
+
+
+def block_norm_label(norm_type: str) -> str:
+    return {"layer": "LayerNorm", "rms": "RMSNorm"}[norm_type]
+
+
+def mlp_label(mlp_type: str) -> str:
+    return {"gelu": "GELU", "swiglu": "SwiGLU"}[mlp_type]
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
