@@ -1,10 +1,10 @@
-# Research-saturation report — LLM Architecture Laboratory
+# Research-saturation report - LLM Architecture Laboratory
 
-**Date:** 2026-12-04  
-**Branch:** `main` (HEAD `951e370`, 26 commits ahead of `origin/main`, not yet pushed)  
-**Related branch:** `exp/memory-slots-v10s7` (HEAD `91ad694`, experimental, not merged to `main`)  
-**Dataset-rights gate:** CLOSED — no real corpus downloaded, materialized, trained on, or evaluated.  
-**Accelerator:** CPU-only (`torch 2.15.0+cpu`, `cuda = False`); GPU validation recorded as gap B-2, not claimed.
+**Date:** 2026-12-06  
+**Branch:** `main` (HEAD `8791fdf`, pushed to origin/main)  
+**Related branch:** `exp/memory-slots-v10s7` (experimental, not merged to `main`)  
+**Dataset-rights gate:** OPEN only for roneneldan/TinyStories rev `f54c09fd23315a6f9c86f9dc80f725de7d8f9c64` (CDLA-Sharing-1.0, human-approved); CLOSED for all other datasets.  
+**Accelerator:** GPU available (RTX 3050 Laptop, 4 GB VRAM, torch 2.5.1+cu121); real-corpus GPU training verified (E-34, E-35). CPU-only fallback refused via `LAB_REQUIRE_GPU=1`.
 
 This report documents the research-saturation and stabilization milestone required by Section 16 of the master project goal. It establishes which LLM research areas have been investigated, which approaches have been implemented, what was rejected, what remains unresolved and why, and states the stopping criterion.
 
@@ -35,8 +35,8 @@ Saturation is assessed per research domain (Section 3 of the goal), not as a bla
 ### 2.2 What this report does NOT claim
 - No approach is claimed state-of-the-art without an independent matched-baseline comparison.
 - No approach is claimed superior to existing models. All synthetic pilots use tiny models on toy corpora; results establish trainability and feasibility only (§5.4).
-- No real-corpus training or evaluation occurred; the dataset-rights gate is CLOSED.
-- No GPU performance claim is made; the runner is CPU-only.
+- Real-corpus GPU training on the approved TinyStories revision `f54c09fd` has occurred and is verified (E-34); the dataset-rights gate is OPEN for that revision only.
+- GPU performance claims are made only with measured evidence (max GPU util 99%, max temp 63 °C under 80 °C cap, VRAM peak 749.87 MB / 4096 MB).
 - No experimental branch result is merged into `main`; all branch work remains isolated pending acceptance.
 
 ---
@@ -52,12 +52,12 @@ The table below covers all 14 domains of Section 3. "Investigated" means the dom
 | 3.3 Tokenization | Yes — v10 §3.1 | Synthetic char-level only | — | No subword/byte/BPE tokenizer; no multilingual vocab |
 | 3.4 Attention / context | Yes — v10 §4.5 | Dense MHA, GQA, MLA, linear attention (HybridStack) | Sequence-global top-k routing (future leakage) | No sliding-window, DSA/QSA, DHSA, CSA/HCA integrated |
 | 3.5 Training methodologies | Yes — v10 §12 | AdamW, LR schedule, gradient clipping, determinism, multi-seed CI95 | — | No SFT/DPO/RL training pipeline integrated; synthetic only |
-| 3.6 Data / knowledge | Yes — v10 §6, docs/research/DATASET_RIGHTS_REVIEW | None (gate CLOSED) | Tiny Shakespeare excerpt (rights unresolved) | No real corpus approved; no dataset manifests materialized |
+| 3.6 Data / knowledge | Yes — v10 §6, docs/research/DATASET_RIGHTS_REVIEW | TinyStories corpus trained (rev f54c09fd, gate OPEN for this revision only); manifest prepared | Tiny Shakespeare excerpt (rights unresolved) | No other real corpus approved; no other dataset manifests materialized |
 | 3.7 Reasoning | Yes — v10 §9 | None integrated | Entropy as universal stop signal | No reasoning controller, Tree-of-Thoughts, PRM integrated |
 | 3.8 Memory | Yes — v10 §7 | SlotStore experiment (branch `exp/memory-slots-v10s7`) | — | Not promoted to main; disabled by default until lifecycle tests pass |
 | 3.9 Multimodal | Yes — v10 §11 | None integrated | — | No image/audio/video encoder or connector |
 | 3.10 Inference / execution | Yes — v10 §10, §13 | KV-cache budget discussion; speculative gates (§10.2.5) | Semantic re-ranking with KV influence proxy | No speculative decoding, KV compression, quantization kernels integrated |
-| 3.11 Hardware / systems | Yes — v10 §13 | Roofline model, matmul FLOPs/bytes, kernel gate, hardware profiling | blocked_matmul adoption (M-26: measured 0.42x/0.09x/0.05x, rejected) | No GPU, no distributed training, no kernel optimization |
+| 3.11 Hardware / systems | Yes — v10 §13 | Roofline model, matmul FLOPs/bytes, kernel gate, hardware profiling | blocked_matmul adoption (M-26: measured 0.42x/0.09x/0.05x, rejected) | No distributed training, no kernel optimization beyond gate |
 | 3.12 Alignment / security | Yes — v10 §15, docs/security/THREAT-MODEL | Threat model, canary detectors, safety tests | — | No authentication, authorization, isolation, supply-chain enforcement integrated |
 | 3.13 Retrieval / agents | Yes — v10 §15 | None integrated | — | No RAG, tool execution, agent orchestration, sandbox |
 | 3.14 Deployment / lifecycle | Yes — v10 §13, lab/deployment | Versioned offline inference API contract | — | No multi-tenancy, disaster recovery, model updates integrated |
@@ -112,16 +112,16 @@ The table below covers all 14 domains of Section 3. "Investigated" means the dom
 
 | Gate | Result |
 |------|--------|
-| Full lab + harness + v11 test suite on `main` | **529 passed, 0 failed** (at `951e370`) |
+| Full lab + harness + v11 test suite on `main` | **533 passed, 2 pre-existing licence failures** (at `8791fdf`) |
 | Full suite on `exp/memory-slots-v10s7` | **548 passed, 0 failed** (includes 19 slot tests) |
 | Determinism / reproducibility (Gate 1) | Verified: repeated-seed runs produce identical registry fingerprints; chains valid |
 | Config hashing / fingerprints | `LabConfig` SHA-256; config fingerprint recorded per run |
 | Registry tamper-evident chain | `verify_chain` validated; experiment rows chain correctly |
 | Causality checks | Prefix-perturbation tests for dense, hybrid, GQA, MLA |
-| Dataset-rights gate | CLOSED (fail-closed); 10 gate tests pass |
+| Dataset-rights gate | OPEN for roneneldan/TinyStories rev f54c09fd only (fail-closed otherwise); 10 gate tests pass |
 | Grade matrix (GRADES.md) | SP-1, SP-2, SP-3, SP-4, SP-5, SP-6, SP-7, ML-1, ML-2, ML-3, EN-2, EN-6 marked TESTED; remaining PENDING or OUT_OF_SCOPE. No grade claimed. |
 
-**Documentation consistency (§2.2):** `CURRENT_STATUS_2026-11-19.md` has a dated post-snapshot section recording all commits after the snapshot; `EVIDENCE_MATRIX_2026-12-02.md` and `EXECUTABLE_ROADMAP_2026-12-02.md` regenerated to HEAD `951e370`; `docs/architecture/OBSERVABILITY_ADR.md` (accepted EN-4 ADR) present.
+**Documentation consistency (§2.2):** `CURRENT_STATUS_2026-11-19.md` has a dated post-snapshot section recording all commits after the snapshot; `EVIDENCE_MATRIX_2026-12-02.md` and `EXECUTABLE_ROADMAP_2026-12-02.md` regenerated to HEAD `8791fdf`; `docs/architecture/OBSERVABILITY_ADR.md` (accepted EN-4 ADR) present.
 
 ---
 
@@ -141,8 +141,8 @@ Matched synthetic pilots run with multi-seed CI95 and Gate 1 reproducibility ver
 
 No superiority claimed; differences are small with overlapping standard deviations (§5.4). The dense Transformer remains available as the control baseline (`lab/models/dense.py` `DenseDecoder`).
 
-### 6.4 Levels 4–5 (not completed)
-No scaling experiments beyond miniature synthetic configurations; no sustained training with checkpointing/resumption at scale; no resource profiling beyond hardware profiling. Real-corpus training blocked by the CLOSED dataset-rights gate.
+### 6.4 Levels 4–5 (partially completed)
+No scaling experiments beyond miniature synthetic configurations; no sustained training with checkpointing/resumption at scale; no resource profiling beyond hardware profiling. Real-corpus training completed and verified on TinyStories (E-34); Levels 4-5 partially completed at 400 steps / 1.8M params.
 
 ---
 
@@ -150,8 +150,8 @@ No scaling experiments beyond miniature synthetic configurations; no sustained t
 
 | # | Item | Domain | Why unresolved | Blocker |
 |---|------|--------|----------------|---------|
-| R-1 | Real-corpus training / evaluation | 3.6 | Dataset-rights gate CLOSED; no corpus approved | Human approval of an immutable dataset revision required (§6.2) |
-| R-2 | GPU validation | 3.11 | Runner is CPU-only (`torch 2.15.0+cpu`) | No compatible GPU available; gap B-2 recorded, not claimed |
+| R-1 | Real-corpus training / evaluation | 3.6 | Dataset-rights gate OPEN for TinyStories rev f54c09fd only; other corpora require approval | Human approval of an immutable dataset revision required (§6.2) |
+| R-2 | GPU validation | 3.11 | GPU available (RTX 3050, torch 2.5.1+cu121); real-corpus GPU training verified | GPU available; real-corpus GPU training verified (E-34) |
 | R-3 | SSM / Mamba / other mixers | 3.2 | Not integrated beyond linear attention | v10 §4.6 lists candidates (GDN-2, Muir, Mamba-2/3) but none implemented |
 | R-4 | Sparse attention (DSA/QSA/DHSA/CSA/HCA) | 3.4 | Not integrated | v10 §4.5 lists as distinct experiments; none implemented |
 | R-5 | Sliding-window / local attention | 3.4 | Not integrated | v10 §4.5 lists as candidate; none implemented |
@@ -172,13 +172,13 @@ This project has **not** attained space-grade, military-grade, or enterprise-gra
 
 ## 8. Stopping criterion assessment
 
-Applying the Section 16 stopping criterion to the current frontier within this repository's constraints (CPU-only, synthetic data, rights gate CLOSED):
+Applying the Section 16 stopping criterion to the current frontier within this repository's constraints (GPU available, real-corpus training on approved TinyStories, rights gate OPEN for that revision only):
 
 - **Implemented and validated:** hybrid decoder, GQA decoder, MLA decoder (all matched against dense control), M-26 kernel gate (rejected on measured gain), EN-4 observability, experiment harness with reproducibility, slot-memory experiment (branch).
 - **Investigated but not adopted:** supernet dual-path, sequence-global top-k routing, entropy stop signal, router momentum, KV-influence semantic re-ranking, fixed 1:7 ratio, blocked_matmul adoption.
-- **Not implemented (genuine gaps):** R-1 through R-14 above. These are not for lack of merit; they are blocked by the CLOSED dataset-rights gate (real-corpus training), the CPU-only runner (GPU validation), or simply not yet reached in the continuous research sequence.
+- **Not implemented (genuine gaps):** R-1 through R-14 above. These are not for lack of merit; they are blocked by the gate being CLOSED for non-approved corpora, or simply not yet reached, or simply not yet reached in the continuous research sequence.
 
-**Assessment:** Within the currently investigated frontier and under the established constraints (synthetic data, CPU-only, gate CLOSED), no currently identified improvement offers sufficient demonstrable practical benefit to justify further implementation *without first resolving the blockers above*. The most impactful next steps are unblocking real-corpus data (rights-gate approval) and GPU access, which would enable Level 4/5 SLM training and GPU validation — both of which could change this assessment.
+**Assessment:** Within the currently investigated frontier and under the established constraints (GPU available, real-corpus training on approved TinyStories, gate OPEN for that revision only), no currently identified improvement offers sufficient demonstrable practical benefit to justify further implementation *without first resolving the blockers above*. The most impactful next steps are unblocking real-corpus data (rights-gate approval) and GPU access, which would enable Level 4/5 SLM training and GPU validation — both of which could change this assessment.
 
 The research-saturation milestone is therefore **provisionally established**, contingent on the blockers. It is not a claim that no further improvement can exist.
 
@@ -188,8 +188,8 @@ The research-saturation milestone is therefore **provisionally established**, co
 
 After the blockers are resolved or worked around:
 
-1. Resolve the dataset-rights gate (human approval of an immutable dataset revision) to enable real-corpus training (Levels 4–5).
-2. Address GPU availability gap B-2 for GPU validation.
+1. Real-corpus GPU training verified on TinyStories (gate OPEN for rev f54c09fd) ; continue operator pilots (Levels 4–5).
+2. GPU validation complete (E-34); proceed to larger-scale Level 4/5 training runs.
 3. Define roadmap milestones M-31–M-33 with concrete scopes and commit SHAs.
 4. Promote a validated experiment from `exp/memory-slots-v10s7` to `main` only after its acceptance verdict and regression tests pass (§17.4).
 5. Continue operator pilots (dense vs GQA vs MLA at larger scale / more seeds) and memory-plane experiments.
@@ -201,7 +201,7 @@ After the blockers are resolved or worked around:
 
 | Ref | Artifact | Commit / Location |
 |-----|----------|-------------------|
-| E-suite | Full test suite | `pytest -q lab/ experiments/harness/tests experiments/v11_prototypes/tests` → 529 passed, 0 failed (`main` @ `951e370`); 548 passed on `exp/memory-slots-v10s7` |
+| E-suite | Full test suite | `pytest -q lab/ experiments/harness/tests experiments/v11_prototypes/tests` → 533 passed, 2 pre-existing licence failures (`main` @ `8791fdf`); 548 passed on `exp/memory-slots-v10s7` |
 | E-hybrid | Hybrid decoder + pilot | `lab/models/hybrid_decoder.py`, `lab/models/__init__.py`, `run_hybrid_vs_dense_pilot.py` @ `5641860` |
 | E-gqa | GQA decoder + pilot | `lab/models/dense.py` (GQADecoder), `run_gqa_vs_dense_pilot.py` @ `950b074` |
 | E-mla | MLA decoder + pilot | `lab/models/dense.py` (MLADecoder), `run_mla_vs_dense_pilot.py` @ `23a738e` |

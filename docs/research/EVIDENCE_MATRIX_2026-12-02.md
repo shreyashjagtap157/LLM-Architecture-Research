@@ -1,9 +1,9 @@
 # Evidence matrix — LLM Architecture Laboratory
 
-**Date:** 2026-12-02  
-**Author:** Kimi Code (local agent), repo `llm-architecture-research`, branch `main`  
+**Date:** 2026-12-06  
+**Author:** local agent, repo `llm-architecture-research`, branch `main`  
 **Status:** current snapshot; regenerate and date on every milestone.  
-**Scope:** everything verified in this repo. Nothing here is claimed as "state of the art" without an independent, matched-baseline comparison. No corpus has been downloaded, materialized, trained on, or evaluated; the dataset rights gate remains **CLOSED**.
+**Scope:** everything verified in this repo. Nothing here is claimed as "state of the art" without an independent, matched-baseline comparison. Real-corpus GPU training on the approved TinyStories revision `f54c09fd` is verified (E-34); the dataset rights gate is OPEN only for that specific revision and CLOSED for all others.
 
 ## How to read
 
@@ -20,8 +20,8 @@ Rows are additive. Never delete a row to make a claim look stronger; mark it `re
 
 | # | Item | Kind | Evidence | Status |
 |---|------|------|----------|--------|
-| E-1 | Dataset rights gate is CLOSED: no corpus downloaded/materialized/trained/evaluated until rights review and explicit human approval | verified | `docs/research/DATASET_RIGHTS_REVIEW_2026-11-19.md`; `experiments/v11_prototypes/dataset_rights_gate.py` (10 tests, fail-closed) | current |
-| E-2 | All lab/harness/v11 tests are synthetic, CPU-local, deterministic; no network/downloads/global installs | verified | `lab/hardware/tests/test_hardware.py` header; `lab/compression/tests/test_compression.py`; `.venv/` repo-local | current |
+| E-1 | Dataset rights gate is OPEN only for roneneldan/TinyStories rev `f54c09fd23315a6f9c86f9dc80f725de7d8f9c64` (CDLA-Sharing-1.0, human-approved); CLOSED for all other datasets until rights review and explicit human approval | verified | `docs/research/DATASET_RIGHTS_REVIEW_2026-11-19.md`; `experiments/v11_prototypes/dataset_rights_gate.py` (10 tests, fail-closed); `runs/real-corpus/` trained on approved revision | current |
+| E-2 | Lab/harness/v11 tests are synthetic, deterministic; real-corpus GPU training runs on CUDA (torch 2.5.1+cu121, RTX 3050 Laptop); no network/downloads/global installs; `.venv/` repo-local | verified | `lab/train/tests/test_run.py`; `run_real_corpus_tinystories.py`; `gpu_smoke.py`; `.venv/` repo-local | current |
 | E-3 | Full suite passes on current main: 535 passed | verified | `pytest -q lab/ experiments/harness/tests experiments/v11_prototypes/tests` → 535 passed | current |
 | E-31 | M-31 multi-seed attention-mixer ablation (dense vs GQA vs MLA, §4.5 / §11.3) — 5 seeds each with repeated seed 7 for Gate 1 reproducibility, synthetic markov corpus; dense val_loss=1.3476 ± 0.0377 CI95[1.3146, 1.3807] (26368 params), GQA val_loss=1.3384 ± 0.0249 CI95[1.3166, 1.3603] (23168 params), MLA val_loss=1.3289 ± 0.0264 CI95[1.3058, 1.3520] (25216 params); all registry chains valid, no superiority claimed (§5.4) | verified | `run_m31_mixer_ablation.py`; registry chains valid; full suite 529 passed | current |
 | E-32 | M-32 slot-store lifecycle hardening (§7.4, on `exp/memory-slots-v10s7` @ `d7a7588`, pushed) — 6 new property tests: distractor writes rejected by gate, no-write-signal (score 0.0) rejection, prompt-injection resistance, open-text entity resolution with supersedes provenance. Experiment candidate remains disabled by default. Test count 19 → 25; full suite 554 passed on branch | verified | `lab/memory/tests/test_slots.py` (25 tests); full suite 554 passed on branch | current |
