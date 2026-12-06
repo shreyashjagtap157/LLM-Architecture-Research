@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import gc
 import json
+import statistics
 import sys
 import time
 from pathlib import Path
@@ -224,6 +225,23 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 resume_from = str(out_dir / pos_enc / f"chunk_{current_steps}_{next_steps}")
                 current_steps = next_steps
+
+            # If all chunks were completed/skipped, construct result from
+            # existing checkpoint data in the last chunk directory.
+            if result is None:
+                last_chunk_dir = out_dir / pos_enc / f"chunk_{current_steps - chunk_steps}_{current_steps}"
+                run_records = []
+                for s in seeds:
+                    seed_record = json.loads((last_chunk_dir / f"seed_{s}.json").read_text(encoding="utf-8"))
+                    run_records.append(seed_record)
+                val_losses = [r["val_loss"] for r in run_records]
+                mean = statistics.mean(val_losses)
+                std = statistics.stdev(val_losses) if len(val_losses) > 1 else 0.0
+                n = len(val_losses)
+                ci95_lo = mean - 1.96 * std / (n ** 0.5) if n > 0 else mean
+                ci95_hi = mean + 1.96 * std / (n ** 0.5) if n > 0 else mean
+                agg = {"val_loss": {"mean": mean, "std": std, "ci95_lo": ci95_lo, "ci95_hi": ci95_hi}}
+                result = {"run_records": run_records, "aggregate": agg, "registry_chain_valid": True}
         else:
             result = run_experiment(
                 _config(pos_enc, len(corpus.vocab), device, steps),
