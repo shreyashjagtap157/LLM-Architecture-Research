@@ -36,14 +36,15 @@
 | Block internals (R-4) | RMSNorm + SwiGLU implemented in `lab/models/dense.py` | DONE | `RMSNorm`, `SwiGLU` classes; `Block` norm_type/mlp_type; `DenseDecoder` block_norm/block_mlp |
 | Block internals tests | 9 property tests, all pass | DONE | `lab/models/tests/test_block_internals.py` (9/9) |
 | Block internals R-4 | layer+gelu vs rms+swiglu at 100 steps CPU | DONE | `runs/real-corpus-block-internals-cpu-lite/` |
-| Experiment ledger | 11 chained rows (chain valid) | DONE | `experiments/registry.jsonl` |
+| Experiment ledger | 13 chained rows (chain valid) | DONE | `experiments/registry.jsonl` |
 | Test suite gate | 533 passed, 2 pre-existing licence failures (not regressions) | DONE | `pytest -q lab/ experiments/ --ignore=experiments/v9_character_pilot` |
-| Roadmap update | M-39/M-40/M-41 added, candidates M-42/M-43/M-44, date 2026-12-05 | DONE | `docs/research/EXECUTABLE_ROADMAP_2026-12-02.md` |
+| Roadmap update | M-39/M-40/M-41/M-42/M-43/M-44 done; M-45/M-46/M-47 candidates; date 2026-12-06 | DONE | `docs/research/EXECUTABLE_ROADMAP_2026-12-02.md` |
 | Status log | Section 21.1 dedicated agent status log | DONE | `AGENT_STATUS_LOG.md` |
 | Documentation reconciliation | Evidence matrix, saturation report, CURRENT_STATUS, GRADES fixed | DONE | E-1/E-2, gate status, accelerator, torch versions |
 | GPU training workflow | workflow_dispatch GPU training with hardware budget/duration limits | DONE | `.github/workflows/gpu-train.yml` |
+| Research-saturation report | R-2/R-3/R-4 results integrated; Domain 3.3 updated; Levels 2-5 expanded | DONE | `docs/research/RESEARCH_SATURATION_REPORT_2026-12-04.md` |
 
-**Latest push:** `e9a03b0` on `origin/main`.
+**Latest push:** `5509107` on `origin/main`.
 
 ## Verified outputs
 

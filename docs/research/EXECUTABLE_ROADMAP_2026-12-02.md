@@ -165,11 +165,14 @@ experiment on a separate branch off `main`, per §17.3.
 - M-39 — Real-corpus GPU training on TinyStories (dense decoder feasibility, 400 steps, seeds 7/8, val_loss ~2.24) — commit `56efcf3`.
 - M-40 — Real-corpus mixer ablation (dense vs GQA vs MLA, 5 seeds; MLA wins 5/5, GQA rejected) — commit `6f97100`, evidence row E-35.
 - M-41 — CPU-on-battery support + resource limits + Section 21 status log — commit `9260691`.
+- M-42 — R-2 tokenizer comparison (char vs BPE at matched architecture, 100 steps CPU): char val_loss 2.4178-2.45; BPE killed (CPU too slow); char sufficient at this scale — commit `81e8619`.
+- M-43 — R-3 positional encoding (learned vs RoPE at matched params, 100 steps CPU): RoPE val_loss 2.1041 vs learned 2.4202, 49,152 fewer params — commit `911f065`.
+- M-44 — R-4 block internals (LayerNorm+GELU vs RMSNorm+SwiGLU at matched architecture, 100 steps CPU): RMSNorm+SwiGLU val_loss 2.37 vs 2.42, but 32% more params (2.43M vs 1.84M) — commit `9ff0b08`.
 
 **Candidate milestones (pick one at a time):**
-- M-42 — R-1c: longer-horizon dense vs MLA, 2,000 steps, 5 seeds (needs GPU when charging; R-1c-lite CPU directional run in progress).
-- M-43 — R-2: tokenizer comparison, character-level vs BPE at matched architecture (`lab/data/bpe.py` implemented, `run_real_corpus_tokenizer_comparison.py` ready).
-- M-44 — R-3: positional encoding (learned vs RoPE) on TinyStories.
+- M-45 — R-1c: longer-horizon dense vs MLA, 2,000 steps, 5 seeds (needs GPU when charging).
+- M-46 — R-3 full: learned vs RoPE at 2,000 steps, 5 seeds on GPU (needs charging).
+- M-47 — R-4 full: LayerNorm+GELU vs RMSNorm+SwiGLU at 2,000 steps, 5 seeds on GPU (needs charging).
 - Promote a validated experiment from its experimental branch to `main` only after its acceptance verdict and regression tests pass.
 
 ## Gates (never bypassed)
