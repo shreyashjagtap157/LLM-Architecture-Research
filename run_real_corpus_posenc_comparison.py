@@ -94,13 +94,14 @@ def _config(pos_encoding: str, vocab_size: int, device: str, steps: int) -> LabC
     )
 
 
-def _decode_tokens_per_sec(record: dict, vocab_size: int, device: str) -> float:
+def _decode_tokens_per_sec(record: dict, vocab_size: int, device: str,
+                           pos_encoding: str = "learned") -> float:
     model = build_model(
         LabConfig(
             name="tmp", seed=0,
             model={"family": "dense", "block_size": BLOCK, "n_layer": N_LAYER,
                    "n_head": N_HEAD, "d_model": D_MODEL, "dropout": 0.0,
-                   "pos_encoding": "learned"},
+                   "pos_encoding": pos_encoding},
             training={}, data={"vocab_size": vocab_size}, eval={},
             resources={}, tags=[], dependencies={},
         ),
@@ -175,7 +176,8 @@ def main(argv: list[str] | None = None) -> int:
         )
         agg = result["aggregate"]["val_loss"]
         record = result["run_records"][0]
-        speed = _decode_tokens_per_sec(record, len(corpus.vocab), device)
+        speed = _decode_tokens_per_sec(record, len(corpus.vocab), device,
+                                       pos_enc)
         params = record["params"]
         print(f"{pos_enc}: val_loss={agg['mean']:.4f} params={params:,} "
               f"decode={speed:.1f} tok/s registry_valid={result['registry_chain_valid']}")

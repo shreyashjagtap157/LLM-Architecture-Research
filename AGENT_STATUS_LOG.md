@@ -116,9 +116,13 @@
 
 ## Open items / next actions
 
-1. **Run R-3 full:** learned vs RoPE at 2,000 steps, 5 seeds, on GPU when charging.
-   Script `run_real_corpus_posenc_comparison.py` ready.
-2. **Section 12 grade validation:** confirm all TESTED items pass on current
+1. **R-3 positional encoding (learned vs RoPE) at 100 steps CPU** — IN PROGRESS
+   (background PID 17024). `learned` arm complete (val_loss=2.4202), `rope` arm
+   running. Full 2,000-step run needs GPU when charging via
+   `run_real_corpus_posenc_comparison.py --arms learned,rope --steps 2000
+   --seeds 7,8,9,10,11`.
+2. **Record R-3 results** in status log + experiment ledger when complete.
+3. **Section 12 grade validation:** confirm all TESTED items pass on current
    commit; document PENDING/GAP items (DONE: all SP-1..EN-6 TESTED).
-3. **Update roadmap** after every milestone (Section 20).
-4. **Continue R-5+** from research queue (positional encoding done → next queued experiment).
+4. **Update roadmap** after every milestone (Section 20).
+5. **Continue R-5+** from research queue (next queued experiment after R-3).
