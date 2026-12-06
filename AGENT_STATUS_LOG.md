@@ -43,7 +43,7 @@
 | Documentation reconciliation | Evidence matrix, saturation report, CURRENT_STATUS, GRADES fixed | DONE | E-1/E-2, gate status, accelerator, torch versions |
 | GPU training workflow | workflow_dispatch GPU training with hardware budget/duration limits | DONE | `.github/workflows/gpu-train.yml` |
 
-**Latest push:** `9ff0b08` on `origin/main`.
+**Latest push:** `e9a03b0` on `origin/main`.
 
 ## Verified outputs
 
