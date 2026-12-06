@@ -131,13 +131,20 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--arms", default="layer+gelu,rms+swiglu")
     parser.add_argument("--seeds", default="7,8,7")
-    parser.add_argument("--steps", type=int, default=STEPS)
+    parser.add_argument("--steps", type=int, default=STEPS,
+                        help="total training steps (single-run mode)")
+    parser.add_argument("--chunk-steps", type=int, default=None,
+                        help="train in chunks of this many steps, resuming "
+                             "from checkpoint between chunks (CPU-friendly)")
+    parser.add_argument("--total-steps", type=int, default=None,
+                        help="total steps to train (default: --steps value)")
     parser.add_argument("--out", default=str(OUTPUT_DIR))
     parser.add_argument("--cpu", action="store_true", help="CPU (battery) mode")
     args = parser.parse_args(argv)
     arms = [a.strip() for a in args.arms.split(",") if a.strip()]
     seeds = [int(s) for s in args.seeds.split(",") if s.strip()]
-    steps = args.steps
+    total_steps = args.total_steps or args.steps
+    chunk_steps = args.chunk_steps
     device = "cpu" if args.cpu else "cuda"
     out_dir = Path(args.out)
 
@@ -154,8 +161,9 @@ def main(argv: list[str] | None = None) -> int:
 
     corpus = _load_real_corpus()
     out_dir.mkdir(parents=True, exist_ok=True)
-    print(f"device={device} steps={steps} arms={arms} seeds={seeds} "
-          f"vocab={len(corpus.vocab)}")
+    print(f"device={device} total_steps={total_steps} arms={arms} "
+          f"seeds={seeds} vocab={len(corpus.vocab)}"
+          + (f" chunk_steps={chunk_steps}" if chunk_steps else ""))
 
     norm_map = {"layer+gelu": ("layer", "gelu"), "rms+swiglu": ("rms", "swiglu")}
     other_arm = {"layer+gelu": "rms+swiglu", "rms+swiglu": "layer+gelu"}
@@ -163,21 +171,48 @@ def main(argv: list[str] | None = None) -> int:
         norm_type, mlp_type = norm_map[arm]
         print(f"\n=== {arm} (norm={norm_type}, mlp={mlp_type}, "
               f"vocab {len(corpus.vocab)}) ===")
-        result = run_experiment(
-            _config(norm_type, mlp_type, len(corpus.vocab), device, steps),
-            corpus=corpus,
-            seeds=seeds,
-            output_dir=out_dir / arm,
-            registry_path=out_dir / arm / "registry.jsonl",
-            hypothesis=(
-                f"{block_norm_label(norm_type)}+{mlp_label(mlp_type)} block "
-                "internals vs LayerNorm+GELU baseline on TinyStories at "
-                "matched architecture (ablation, no superiority claim)"
-            ),
-            controls=[f"lab-real-block-{other_arm[arm]}"],
-            gate="lab_real_corpus_block_internals",
-            experiment_id=f"lab-real-block-{norm_type}-{mlp_type}-001",
-        )
+        if chunk_steps:
+            current_steps = 0
+            resume_from = None
+            result = None
+            while current_steps < total_steps:
+                next_steps = min(current_steps + chunk_steps, total_steps)
+                print(f"\n--- {arm} chunk {current_steps} -> {next_steps} ---")
+                result = run_experiment(
+                    _config(norm_type, mlp_type, len(corpus.vocab), device, next_steps),
+                    corpus=corpus,
+                    seeds=seeds,
+                    output_dir=out_dir / arm / f"chunk_{current_steps}_{next_steps}",
+                    registry_path=out_dir / arm / f"chunk_{current_steps}_{next_steps}" / "registry.jsonl",
+                    resume_from=resume_from,
+                    hypothesis=(
+                        f"{block_norm_label(norm_type)}+{mlp_label(mlp_type)} block "
+                        f"internals vs LayerNorm+GELU baseline on TinyStories at "
+                        f"matched architecture (ablation, chunk {current_steps}->{next_steps}, "
+                        f"no superiority claim)"
+                    ),
+                    controls=[f"lab-real-block-{other_arm[arm]}"],
+                    gate="lab_real_corpus_block_internals",
+                    experiment_id=f"lab-real-block-{norm_type}-{mlp_type}-{current_steps}-{next_steps}",
+                )
+                resume_from = str(out_dir / arm / f"chunk_{current_steps}_{next_steps}")
+                current_steps = next_steps
+        else:
+            result = run_experiment(
+                _config(norm_type, mlp_type, len(corpus.vocab), device, steps),
+                corpus=corpus,
+                seeds=seeds,
+                output_dir=out_dir / arm,
+                registry_path=out_dir / arm / "registry.jsonl",
+                hypothesis=(
+                    f"{block_norm_label(norm_type)}+{mlp_label(mlp_type)} block "
+                    "internals vs LayerNorm+GELU baseline on TinyStories at "
+                    "matched architecture (ablation, no superiority claim)"
+                ),
+                controls=[f"lab-real-block-{other_arm[arm]}"],
+                gate="lab_real_corpus_block_internals",
+                experiment_id=f"lab-real-block-{norm_type}-{mlp_type}-001",
+            )
         agg = result["aggregate"]["val_loss"]
         record = result["run_records"][0]
         speed = _decode_tokens_per_sec(record, len(corpus.vocab), device,

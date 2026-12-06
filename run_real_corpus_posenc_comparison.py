@@ -131,13 +131,20 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--arms", default="learned,rope")
     parser.add_argument("--seeds", default="7,8,7")
-    parser.add_argument("--steps", type=int, default=STEPS)
+    parser.add_argument("--steps", type=int, default=STEPS,
+                        help="total training steps (single-run mode)")
+    parser.add_argument("--chunk-steps", type=int, default=None,
+                        help="train in chunks of this many steps, resuming "
+                             "from checkpoint between chunks (CPU-friendly)")
+    parser.add_argument("--total-steps", type=int, default=None,
+                        help="total steps to train (default: --steps value)")
     parser.add_argument("--out", default=str(OUTPUT_DIR))
     parser.add_argument("--cpu", action="store_true", help="CPU (battery) mode")
     args = parser.parse_args(argv)
     arms = [a.strip() for a in args.arms.split(",") if a.strip()]
     seeds = [int(s) for s in args.seeds.split(",") if s.strip()]
-    steps = args.steps
+    total_steps = args.total_steps or args.steps
+    chunk_steps = args.chunk_steps
     device = "cpu" if args.cpu else "cuda"
     out_dir = Path(args.out)
 
@@ -154,26 +161,53 @@ def main(argv: list[str] | None = None) -> int:
 
     corpus = _load_real_corpus()
     out_dir.mkdir(parents=True, exist_ok=True)
-    print(f"device={device} steps={steps} arms={arms} seeds={seeds} "
-          f"vocab={len(corpus.vocab)}")
+    print(f"device={device} total_steps={total_steps} arms={arms} "
+          f"seeds={seeds} vocab={len(corpus.vocab)}"
+          + (f" chunk_steps={chunk_steps}" if chunk_steps else ""))
 
     for pos_enc in arms:
         print(f"\n=== {pos_enc} (vocab {len(corpus.vocab)}) ===")
-        result = run_experiment(
-            _config(pos_enc, len(corpus.vocab), device, steps),
-            corpus=corpus,
-            seeds=seeds,
-            output_dir=out_dir / pos_enc,
-            registry_path=out_dir / pos_enc / "registry.jsonl",
-            hypothesis=(
-                f"{pos_enc} positional encoding vs learned baseline on "
-                "TinyStories at matched parameter count (ablation, no "
-                "superiority claim)"
-            ),
-            controls=[f"lab-real-posenc-{'rope' if pos_enc == 'learned' else 'learned'}"],
-            gate="lab_real_corpus_posenc_comparison",
-            experiment_id=f"lab-real-posenc-{pos_enc}-001",
-        )
+        if chunk_steps:
+            current_steps = 0
+            resume_from = None
+            result = None
+            while current_steps < total_steps:
+                next_steps = min(current_steps + chunk_steps, total_steps)
+                print(f"\n--- {pos_enc} chunk {current_steps} -> {next_steps} ---")
+                result = run_experiment(
+                    _config(pos_enc, len(corpus.vocab), device, next_steps),
+                    corpus=corpus,
+                    seeds=seeds,
+                    output_dir=out_dir / pos_enc / f"chunk_{current_steps}_{next_steps}",
+                    registry_path=out_dir / pos_enc / f"chunk_{current_steps}_{next_steps}" / "registry.jsonl",
+                    resume_from=resume_from,
+                    hypothesis=(
+                        f"{pos_enc} positional encoding vs learned baseline on "
+                        f"TinyStories at matched parameter count (ablation, "
+                        f"chunk {current_steps}->{next_steps}, no superiority claim)"
+                    ),
+                    controls=[f"lab-real-posenc-{'rope' if pos_enc == 'learned' else 'learned'}"],
+                    gate="lab_real_corpus_posenc_comparison",
+                    experiment_id=f"lab-real-posenc-{pos_enc}-{current_steps}-{next_steps}",
+                )
+                resume_from = str(out_dir / pos_enc / f"chunk_{current_steps}_{next_steps}")
+                current_steps = next_steps
+        else:
+            result = run_experiment(
+                _config(pos_enc, len(corpus.vocab), device, steps),
+                corpus=corpus,
+                seeds=seeds,
+                output_dir=out_dir / pos_enc,
+                registry_path=out_dir / pos_enc / "registry.jsonl",
+                hypothesis=(
+                    f"{pos_enc} positional encoding vs learned baseline on "
+                    "TinyStories at matched parameter count (ablation, no "
+                    "superiority claim)"
+                ),
+                controls=[f"lab-real-posenc-{'rope' if pos_enc == 'learned' else 'learned'}"],
+                gate="lab_real_corpus_posenc_comparison",
+                experiment_id=f"lab-real-posenc-{pos_enc}-001",
+            )
         agg = result["aggregate"]["val_loss"]
         record = result["run_records"][0]
         speed = _decode_tokens_per_sec(record, len(corpus.vocab), device,

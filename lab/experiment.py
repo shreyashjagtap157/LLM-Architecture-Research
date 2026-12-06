@@ -59,6 +59,7 @@ def run_experiment(
     gate: str = "lab_reproducibility",
     experiment_id: Optional[str] = None,
     telemetry: Optional[Telemetry] = None,
+    resume_from: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Run one reproducible experiment across multiple seeds.
 
@@ -76,6 +77,10 @@ def run_experiment(
         controls: list of control experiment ids for the registry row.
         gate: gate name recorded in the registry row.
         experiment_id: explicit experiment id; defaults to the config name.
+        telemetry: optional telemetry instance.
+        resume_from: optional checkpoint path to resume training from. If set,
+            each seed's run resumes from its corresponding checkpoint file
+            (``seed_{seed}.json.ckpt`` next to ``output``).
 
     Returns:
         A dict with keys:
@@ -129,8 +134,24 @@ def run_experiment(
             session_id=config.name,
         ):
             model = model_factory(seed)
+            # Build a config with resume_from set if resuming from a checkpoint.
+            run_config = config
+            if resume_from is not None:
+                resume_path = Path(resume_from) / f"seed_{seed}.json.ckpt"
+                run_config = LabConfig(
+                    version=config.version,
+                    name=config.name,
+                    seed=config.seed,
+                    model=config.model,
+                    training=dict(config.training, resume_from=str(resume_path)),
+                    data=config.data,
+                    eval=config.eval,
+                    resources=config.resources,
+                    tags=config.tags,
+                    dependencies=config.dependencies,
+                )
             record = train_run(
-                config=config,
+                config=run_config,
                 model=model,
                 corpus=corpus,
                 seed=seed,
