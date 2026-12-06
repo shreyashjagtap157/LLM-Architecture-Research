@@ -50,6 +50,7 @@ def build_model(config: LabConfig, vocab_size: int, seed: int = 0):
         n_head=int(model_cfg.pop("n_head", 4)),
         d_model=int(model_cfg.pop("d_model", 192)),
         dropout=float(model_cfg.pop("dropout", 0.0)),
+        pos_encoding=str(model_cfg.pop("pos_encoding", "learned")),
     )
     torch.manual_seed(seed)
     if family == "dense":

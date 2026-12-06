@@ -1,0 +1,190 @@
+"""Real-corpus positional encoding comparison: learned vs RoPE on TinyStories.
+
+Trains two dense decoders on the approved TinyStories revision at matched
+architecture (4 layers, 6 heads, d_model 192, 1,766,784 params each — RoPE
+removes the position_embedding table but adds no parameters) but different
+positional encoding:
+
+* learned : learned position embedding table (default, v10 baseline)
+* rope    : rotary positional embeddings inside attention (parameter-free)
+
+Both arms have identical parameter counts, so any quality difference is
+attributable to the positional encoding lever.
+
+Honesty note (§5.4): matched-architecture ablation on a ~1.8M-parameter
+character model.  Evidence for this scale and corpus, not a general
+recommendation.
+"""
+
+from __future__ import annotations
+
+import argparse
+import gc
+import json
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+# Reuses the approved-corpus loader and resource guards.
+from run_real_corpus_tinystories import (
+    BATCH,
+    BLOCK,
+    MAX_TEMP_C,
+    STEPS,
+    _apply_cpu_limits,
+    _load_real_corpus,
+    _nvidia_smi,
+)
+
+import torch
+
+from lab.config import LabConfig
+from lab.experiment import run_experiment
+from lab.models import build_model
+
+OUTPUT_DIR = Path("runs/real-corpus-posenc")
+SEEDS = (7, 8, 7)  # repeated seed 7 -> Gate 1 reproducibility verdict
+D_MODEL = 192
+N_HEAD = 6
+N_LAYER = 4
+# RoPE removes position_embedding (block_size * d_model params) but adds none,
+# so param count matches learned exactly.
+PARAMS = 1_766_784
+
+
+def _config(pos_encoding: str, vocab_size: int, device: str, steps: int) -> LabConfig:
+    model = {
+        "family": "dense",
+        "block_size": BLOCK,
+        "n_layer": N_LAYER,
+        "n_head": N_HEAD,
+        "d_model": D_MODEL,
+        "dropout": 0.0,
+        "pos_encoding": pos_encoding,
+    }
+    return LabConfig(
+        name=f"lab-real-posenc-{pos_encoding}",
+        seed=7,
+        model=model,
+        training={
+            "max_steps": steps,
+            "batch_size": BATCH,
+            "lr": 3e-3,
+            "weight_decay": 0.01,
+            "grad_clip": 1.0,
+            "log_every": max(1, steps // 20),
+            "eval_batches": 20,
+            "checkpoint_every": max(1, steps // 4),
+            "require_gpu": False if device == "cpu" else True,
+        },
+        data={
+            "kind": "tinystories-real",
+            "vocab_size": vocab_size,
+            "source": "roneneldan/TinyStories",
+            "revision": "f54c09fd23315a6f9c86f9dc80f725de7d8f9c64",
+            "pos_encoding": pos_encoding,
+            "subset": True,
+        },
+        eval={"metrics": ["val_loss"]},
+        resources={"max_steps": steps, "device": device, "max_host_ram_mb": 512},
+        tags=["real-corpus", "tinystories", device, "posenc", pos_encoding],
+        dependencies={},
+    )
+
+
+def _decode_tokens_per_sec(record: dict, vocab_size: int, device: str) -> float:
+    model = build_model(
+        LabConfig(
+            name="tmp", seed=0,
+            model={"family": "dense", "block_size": BLOCK, "n_layer": N_LAYER,
+                   "n_head": N_HEAD, "d_model": D_MODEL, "dropout": 0.0,
+                   "pos_encoding": "learned"},
+            training={}, data={"vocab_size": vocab_size}, eval={},
+            resources={}, tags=[], dependencies={},
+        ),
+        vocab_size, seed=0,
+    ).to(device).eval()
+    state = torch.load(record["checkpoint_path"], map_location=device,
+                       weights_only=False)
+    model.load_state_dict(state["model"])
+    idx = torch.zeros((1, 1), dtype=torch.long, device=device)
+    with torch.no_grad():
+        model.generate(idx, 10)
+        if device == "cuda":
+            torch.cuda.synchronize()
+        start = time.perf_counter()
+        model.generate(idx, 100)
+        if device == "cuda":
+            torch.cuda.synchronize()
+    elapsed = time.perf_counter() - start
+    del model, state
+    gc.collect()
+    if device == "cuda":
+        torch.cuda.empty_cache()
+    return 100 / elapsed
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--arms", default="learned,rope")
+    parser.add_argument("--seeds", default="7,8,7")
+    parser.add_argument("--steps", type=int, default=STEPS)
+    parser.add_argument("--out", default=str(OUTPUT_DIR))
+    parser.add_argument("--cpu", action="store_true", help="CPU (battery) mode")
+    args = parser.parse_args(argv)
+    arms = [a.strip() for a in args.arms.split(",") if a.strip()]
+    seeds = [int(s) for s in args.seeds.split(",") if s.strip()]
+    steps = args.steps
+    device = "cpu" if args.cpu else "cuda"
+    out_dir = Path(args.out)
+
+    if args.cpu:
+        _apply_cpu_limits()
+    else:
+        if not torch.cuda.is_available():
+            print("REFUSED: CUDA not available.")
+            return 1
+        temp = _nvidia_smi("temperature.gpu")
+        if temp and float(temp[0]) > MAX_TEMP_C - 5:
+            print(f"ABORT: GPU at {temp[0]} C")
+            return 1
+
+    corpus = _load_real_corpus()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    print(f"device={device} steps={steps} arms={arms} seeds={seeds} "
+          f"vocab={len(corpus.vocab)}")
+
+    for pos_enc in arms:
+        print(f"\n=== {pos_enc} (vocab {len(corpus.vocab)}) ===")
+        result = run_experiment(
+            _config(pos_enc, len(corpus.vocab), device, steps),
+            corpus=corpus,
+            seeds=seeds,
+            output_dir=out_dir / pos_enc,
+            registry_path=out_dir / pos_enc / "registry.jsonl",
+            hypothesis=(
+                f"{pos_enc} positional encoding vs learned baseline on "
+                "TinyStories at matched parameter count (ablation, no "
+                "superiority claim)"
+            ),
+            controls=[f"lab-real-posenc-{'rope' if pos_enc == 'learned' else 'learned'}"],
+            gate="lab_real_corpus_posenc_comparison",
+            experiment_id=f"lab-real-posenc-{pos_enc}-001",
+        )
+        agg = result["aggregate"]["val_loss"]
+        record = result["run_records"][0]
+        speed = _decode_tokens_per_sec(record, len(corpus.vocab), device)
+        params = record["params"]
+        print(f"{pos_enc}: val_loss={agg['mean']:.4f} params={params:,} "
+              f"decode={speed:.1f} tok/s registry_valid={result['registry_chain_valid']}")
+        if device == "cuda":
+            torch.cuda.empty_cache()
+            time.sleep(5)
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

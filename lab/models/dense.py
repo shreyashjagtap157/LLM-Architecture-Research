@@ -18,13 +18,50 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 
+def _rotate_half(x: torch.Tensor) -> torch.Tensor:
+    """Rotate half: [x0, x1, ..., x_{d-2}, x_{d-1}] -> [-x1, x0, ..., -x_{d-1}, x_{d-2}]."""
+    x1, x2 = x.chunk(2, dim=-1)
+    return torch.cat((-x2, x1), dim=-1)
+
+
+def apply_rope(q: torch.Tensor, k: torch.Tensor, positions: torch.Tensor,
+               head_dim: int, base: float = 10000.0):
+    """Apply rotary positional embeddings to query and key.
+
+    RoPE rotates pairs of dimensions by position-dependent angles.  Adds no
+    learnable parameters, so parameter count is identical to learned
+    positional embeddings at matched width.  Strictly causal: position m only
+    depends on itself, never on future positions.
+
+    Args:
+        q, k: [batch, n_head, steps, head_dim]
+        positions: [steps]
+        head_dim: per-head dimension (must be even)
+        base: RoPE base frequency
+    """
+    steps = q.shape[2]
+    inv_freq = 1.0 / (base ** (
+        torch.arange(0, head_dim, 2, device=q.device).float() / head_dim
+    ))
+    angles = positions[:, None] * inv_freq[None, :]  # [steps, head_dim/2]
+    cos = torch.cos(angles)[None, None, :, :]  # [1, 1, steps, head_dim/2]
+    sin = torch.sin(angles)[None, None, :, :]
+    q_pairs = q.view(*q.shape[:-1], head_dim // 2, 2)
+    k_pairs = k.view(*k.shape[:-1], head_dim // 2, 2)
+    q_rot = q_pairs * cos.unsqueeze(-1) + _rotate_half(q_pairs) * sin.unsqueeze(-1)
+    k_rot = k_pairs * cos.unsqueeze(-1) + _rotate_half(k_pairs) * sin.unsqueeze(-1)
+    return q_rot.view(q.shape), k_rot.view(k.shape)
+
+
 class CausalSelfAttention(nn.Module):
-    def __init__(self, d_model: int, n_head: int, block_size: int, dropout: float = 0.0) -> None:
+    def __init__(self, d_model: int, n_head: int, block_size: int, dropout: float = 0.0,
+                 use_rope: bool = False) -> None:
         super().__init__()
         if d_model % n_head != 0:
             raise ValueError("d_model must be divisible by n_head")
         self.n_head = n_head
         self.head_dim = d_model // n_head
+        self.use_rope = use_rope
         self.c_attn = nn.Linear(d_model, 3 * d_model)
         self.c_proj = nn.Linear(d_model, d_model, bias=False)
         self.attn_dropout = nn.Dropout(dropout)
@@ -41,6 +78,11 @@ class CausalSelfAttention(nn.Module):
         query = query.view(shape).transpose(1, 2)
         key = key.view(shape).transpose(1, 2)
         value = value.view(shape).transpose(1, 2)
+
+        if self.use_rope:
+            positions = torch.arange(steps, device=x.device)
+            query, key = apply_rope(query, key, positions, self.head_dim)
+
         weights = (query @ key.transpose(-2, -1)) / math.sqrt(self.head_dim)
         mask = self.causal_mask[:, :, :steps, :steps]
         weights = weights.masked_fill(~mask, float("-inf"))
@@ -62,10 +104,11 @@ class MLP(nn.Module):
 
 
 class Block(nn.Module):
-    def __init__(self, d_model: int, n_head: int, block_size: int, dropout: float = 0.0) -> None:
+    def __init__(self, d_model: int, n_head: int, block_size: int, dropout: float = 0.0,
+                 use_rope: bool = False) -> None:
         super().__init__()
         self.ln_1 = nn.LayerNorm(d_model)
-        self.attn = CausalSelfAttention(d_model, n_head, block_size, dropout)
+        self.attn = CausalSelfAttention(d_model, n_head, block_size, dropout, use_rope=use_rope)
         self.ln_2 = nn.LayerNorm(d_model)
         self.mlp = MLP(d_model, dropout)
 
@@ -75,7 +118,15 @@ class Block(nn.Module):
 
 
 class DenseDecoder(nn.Module):
-    """Decoder-only Transformer: embedding -> N blocks -> norm -> lm_head."""
+    """Decoder-only Transformer: embedding -> N blocks -> norm -> lm_head.
+
+    Supports two positional encodings:
+
+    - ``"learned"``: learned position embedding table (default, matches v10).
+    - ``"rope"``: rotary positional embeddings applied inside attention; adds
+      no learnable parameters, so parameter count is identical to learned at
+      matched width.
+    """
 
     def __init__(
         self,
@@ -85,13 +136,22 @@ class DenseDecoder(nn.Module):
         n_head: int = 4,
         d_model: int = 192,
         dropout: float = 0.0,
+        pos_encoding: str = "learned",
     ) -> None:
         super().__init__()
         self.block_size = block_size
+        self.pos_encoding = pos_encoding
         self.token_embedding = nn.Embedding(vocab_size, d_model)
-        self.position_embedding = nn.Embedding(block_size, d_model)
+        if pos_encoding == "learned":
+            self.position_embedding = nn.Embedding(block_size, d_model)
+        elif pos_encoding == "rope":
+            self.position_embedding = None  # RoPE adds no parameters
+        else:
+            raise ValueError(f"unknown pos_encoding: {pos_encoding!r}")
+        use_rope = pos_encoding == "rope"
         self.blocks = nn.ModuleList(
-            [Block(d_model, n_head, block_size, dropout) for _ in range(n_layer)]
+            [Block(d_model, n_head, block_size, dropout, use_rope=use_rope)
+             for _ in range(n_layer)]
         )
         self.ln_f = nn.LayerNorm(d_model)
         self.lm_head = nn.Linear(d_model, vocab_size, bias=False)
@@ -111,8 +171,11 @@ class DenseDecoder(nn.Module):
         batch, steps = idx.shape
         if steps > self.block_size:
             raise ValueError("sequence longer than block_size")
-        positions = torch.arange(steps, device=idx.device)
-        x = self.token_embedding(idx) + self.position_embedding(positions)[None, :, :]
+        x = self.token_embedding(idx)
+        if self.pos_encoding == "learned":
+            positions = torch.arange(steps, device=idx.device)
+            x = x + self.position_embedding(positions)[None, :, :]
+        # RoPE is applied inside each attention block
         for block in self.blocks:
             x = block(x)
         logits = self.lm_head(self.ln_f(x))
