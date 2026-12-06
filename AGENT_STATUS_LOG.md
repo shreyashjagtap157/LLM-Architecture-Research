@@ -27,12 +27,14 @@
 | CPU-on-battery mode | `LAB_FORCE_CPU=1` in `get_device()`; `--cpu` flag on mixer ablation | DONE | `lab/train/run.py`, `run_real_corpus_mixer_ablation.py` |
 | Power check | `scripts/check_power_status.ps1` + `docs/research/POWER_RULE_2026-12-05.md` | DONE | checked battery: discharging (status=1) → CPU this session |
 | BPE tokenizer | Pure-Python BPE tokenizer, round-trip encode/decode verified | DONE | `lab/data/bpe.py`; smoke test: vocab cap, merges, round-trip OK |
+| BPE tokenizer tests | 9 property tests, all pass | DONE | `lab/data/tests/test_bpe.py` (9/9) |
 | Tokenizer comparison script | `run_real_corpus_tokenizer_comparison.py` created, non-training path smoke-tested | DONE | BPE model + char model both construct correctly |
+| Experiment ledger | 4 new chained rows added (chain valid, 9 total rows) | DONE | `experiments/registry.jsonl` |
 | Test suite gate | 533 passed, 2 pre-existing licence failures (not regressions) | DONE | `pytest -q lab/ experiments/ --ignore=experiments/v9_character_pilot` |
 | Roadmap update | M-39/M-40/M-41 added, candidates M-42/M-43/M-44, date 2026-12-05 | DONE | `docs/research/EXECUTABLE_ROADMAP_2026-12-02.md` |
 | Status log | Section 21.1 dedicated agent status log | DONE | `AGENT_STATUS_LOG.md` |
 
-**Latest push:** `a99ead0` on `origin/main`.
+**Latest push:** `81e8619` on `origin/main`.
 
 
 ## Verified outputs
