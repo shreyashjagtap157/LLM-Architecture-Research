@@ -95,7 +95,7 @@
 - At matched parameter count, SwiGLU d_model would need reduction; full GPU run needed for definitive verdict.
 - Both train stably; no divergence or NaN.
 
-**RoPE positional encoding:** param count = learned − block_size×d_model (position_embedding removed). Forward pass verified for both learned and rope.
+**RoPE positional encoding:** param count = learned − block_size×d_model (position_embedding removed). Forward pass verified for both learned and rope. R-3 CPU results (100 steps, seeds [7,8]): RoPE val_loss=2.1041 (params=1,792,896, decode=45.8 tok/s) vs learned val_loss=2.4202 (params=1,842,048, decode=76.6 tok/s) — RoPE wins by 0.316 val_loss with 49,152 fewer params. Full 2,000-step GPU run needed for definitive verdict.
 
 ## Encountered obstacles, root-cause diagnoses, applied fixes
 
@@ -116,12 +116,15 @@
 
 ## Open items / next actions
 
-1. **R-3 positional encoding (learned vs RoPE) at 100 steps CPU** — IN PROGRESS
-   (background PID 17024). `learned` arm complete (val_loss=2.4202), `rope` arm
-   running. Full 2,000-step run needs GPU when charging via
+1. **R-3 positional encoding (learned vs RoPE) at 100 steps CPU** — DONE
+   `learned`: val_loss=2.4202, params=1,842,048, decode=76.6 tok/s
+   `rope`: val_loss=2.1041, params=1,792,896, decode=45.8 tok/s
+   RoPE wins by 0.316 val_loss with 49,152 fewer params. Recorded in
+   experiment ledger (rows lab-real-posenc-learned-001, lab-real-posenc-rope-001).
+   Full 2,000-step run needs GPU when charging via
    `run_real_corpus_posenc_comparison.py --arms learned,rope --steps 2000
    --seeds 7,8,9,10,11`.
-2. **Record R-3 results** in status log + experiment ledger when complete.
+2. **Record R-3 results** in status log + experiment ledger — DONE (13 chained rows).
 3. **Section 12 grade validation:** confirm all TESTED items pass on current
    commit; document PENDING/GAP items (DONE: all SP-1..EN-6 TESTED).
 4. **Update roadmap** after every milestone (Section 20).
