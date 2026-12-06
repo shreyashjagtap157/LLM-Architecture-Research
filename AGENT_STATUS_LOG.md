@@ -147,3 +147,27 @@
    commit; document PENDING/GAP items (DONE: all SP-1..EN-6 TESTED).
 4. **Update roadmap** after every milestone (Section 20).
 5. **Continue R-4+** from research queue after R-3 completes.
+
+## Since last commit -- CPU-only work (battery discharging since [unknown]; GPU blocked until charging resumes)
+### Test suite
+Full suite `pytest -q lab/ experiments/ --ignore=experiments/v9_character_pilot`: **558 passed, 2 failed** -- both failures are pre-existing licence-allowlist violations (certifi MPL-2.0, pillow MIT-CMU, tqdm MPL-2.0 AND MIT -- transitive venv packages, intentionally not weakened). New tests added this session: `lab/data/tests/test_bpe.py` (9 passed), `lab/models/tests/test_rope.py` (7 passed).
+
+### R-2 Tokenizer (CPU-lite)
+Character-level tokenizer on TinyStories at 100 steps: val_loss 2.4202/2.4502 (seeds 7/8), 1,842,048 params, decode 76.6 tok/s. Bigram baseline 3.3416 -> character tokenizer LEARNS real patterns (1.09/1.10 improvement over bigram baseline). BPE: pure-Python BPE too slow on 2-core battery CPU (CPU-bound by Python loop) -- GPU run deferred until charging resumes (target: matched-parameter char vs BPE at 400+ steps).
+
+### R-4 Block internals (CPU-lite, 100 steps)
+Dense decoder block internals: LayerNorm+GELU 2.4202/2.4502 vs RMSNorm+SwiGLU 2.3741/2.3741, params 1,842,048 vs 2,427,264 (+31.8%), decode 78.5 vs 72.7 tok/s. RMS+SwiGLU slightly lower val_loss BUT *both seeds identical to 4 decimals (2.3741)* -- suspicious: possible seeding/reproducibility issue (same initial weights for both seeds?). Suspected `set_determinism`/per-seed RNG seeding bug: if seeds identical, reproducibility claim vacuous. FLAGGED: rerun RMS+SwiGLu on GPU (2000 steps, 5 seeds) to confirm/reject; do not trust CPU-lite val_loss comparison until seeding verified.
+Verdict: rms+swiglu unconfirmed at this scale; dense remains control pending GPU rerun.
+
+### R-3 Positional encoding (GPU) -- IN PROGRESS
+`run_real_corpus_posenc_comparison.py --arms learned,rope --steps 2000 --chunk-steps 500 --seeds 7,8,9,10,11 --out runs/real-corpus-posenc-gpu-chunked`.
+*Learned arm COMPLETE:* val_loss 1.2089 (params 1,842,048, decode 158.9 tok/s), CI not yet aggregated across chunks -- per-seed records exist in runs/real-corpus-posenc-gpu-chunked/dense/seed_*.json.
+*Rope arm:* chunks 0->500 and 500->1000 complete (all 5 seeds each); chunk_1000_1500 running (seeds 7,8 complete; seed_9 checkpoint in progress from interrupted resume; seeds 10,11 pending).
+Next GPU session (charging required -- battery currently discharging at 50%): resume rope chunk_1000_1500 (seeds 9-11), then chunk_1500_2000 all seeds, then aggregate rope val_loss at 2000 steps and compare with dense 1.2089.
+
+### Batch-done checkpointing/resume (`lab/experiment.py`, `lab/train/run.py`)
+`run_experiment` accepts `resume_from`; `train_run` loads checkpoint state (model+optimizer+generator state) and continues from `start_step`. Chunked training verified working across a server restart: completed chunks auto-skipped, interrupted chunk resumed from checkpoint without recomputation.
+
+### CPU battery limits
+`lab/resource_limits.py` committed; `lab/train/run.py` `--cpu` / `LAB_FORCE_CPU=1` override honors battery; `scripts/check_power_status.ps1` added. GPU execution gated on `scripts/check_power_status.ps1` exit 0 (charging). Currently BATTERY DISCHARGING (status 1) -> GPU blocked until charging resumes.
+
