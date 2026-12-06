@@ -1,5 +1,27 @@
 # LLM Architecture Research
 
+> **⚠️ This document is a historical snapshot from 2026-11-19.** It describes the
+> repository state at that date and contains outdated claims (e.g. "v9 miniature
+> character-model pilot" as the experiment baseline, "No official subword LLM..."
+> as current status). It must not override the actual implementation. For the
+> current validated state, see:
+> - `docs/research/RESEARCH_SATURATION_REPORT_2026-12-04.md` (updated 2026-12-06)
+> - `docs/research/EVIDENCE_MATRIX_2026-12-02.md` (updated 2026-12-06)
+> - `docs/research/EXECUTABLE_ROADMAP_2026-12-02.md` (updated 2026-12-06)
+> - `docs/status/CURRENT_STATUS_2026-11-19.md` (warning banner added)
+> - `AGENT_STATUS_LOG.md` (Section 21.1 agent status log)
+>
+> **Current state as of 2026-12-06:**
+> - GPU available (RTX 3050 Laptop, 4 GB VRAM, torch 2.5.1+cu121); real-corpus
+>   GPU training verified on TinyStories rev `f54c09fd` (E-34, E-35)
+> - Dataset-rights gate OPEN for TinyStories rev `f54c09fd` only
+> - Full test suite: 533 passed, 2 pre-existing licence-allowlist failures
+>   (not regressions)
+> - Canonical commit: `78aee39` on `origin/main`
+> - Experiments: dense feasibility (R-0), mixer ablation dense/GQA/MLA (R-1),
+>   tokenizer char vs BPE (R-2), positional encoding learned vs RoPE (R-3),
+>   block internals LayerNorm/GELU vs RMSNorm/SwiGLU (R-4)
+
 **Snapshot:** 2026-11-19  
 **Current architecture specification:** v10  
 **Experiment baseline:** v9 miniature character-model pilot  
