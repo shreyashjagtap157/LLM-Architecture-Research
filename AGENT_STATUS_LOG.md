@@ -53,7 +53,15 @@
 
 **BPE tokenizer smoke test:** vocab cap works, deterministic merges, round-trip encode/decode OK, model construction works for both BPE (vocab 40 → 27,136 params) and char (vocab 76 → 28,288 params).
 
-**Screening run (R-1c-lite, CPU, 200 steps, seeds [7,8,7]):** IN PROGRESS — stuck on `dense` arm; CPU at 2 cores below-normal priority is slow. Will complete in background.
+**Screening run (R-1c-lite, CPU, 200 steps, seeds [7,8]) — DENSE COMPLETE, MLA IN PROGRESS:**
+
+| Arm | Seed | Val loss | Wall time | Device |
+|-----|------|----------|-----------|--------|
+| dense | 7 | 2.3218 | 820s | CPU |
+| dense | 8 | 2.3320 | 848s | CPU |
+| mla | 7,8 | — | running | CPU |
+
+CPU training confirmed working at 2 cores but very slow (~14 min/seed at 200 steps). MLA CPU job (seeds 7,8, 200 steps) running in background PID 14356.
 
 ## Encountered obstacles, root-cause diagnoses, applied fixes
 
