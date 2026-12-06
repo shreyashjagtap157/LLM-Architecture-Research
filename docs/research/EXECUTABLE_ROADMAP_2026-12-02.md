@@ -171,7 +171,10 @@ experiment on a separate branch off `main`, per §17.3.
 
 **Candidate milestones (pick one at a time):**
 - M-45 — R-1c: longer-horizon dense vs MLA, 2,000 steps, 5 seeds (needs GPU when charging).
-- M-46 — R-3 full: learned vs RoPE at 2,000 steps, 5 seeds on GPU (needs charging).
+- M-46 — R-3 full: learned vs RoPE at 2,000 steps, 5 seeds on GPU — IN PROGRESS
+  (PID 2596, background): `--arms learned,rope --steps 2000 --chunk-steps 500
+  --seeds 7,8,9,10,11`. Chunked training: 4 chunks of 500 steps each, resuming
+  from checkpoint between chunks. GPU cooling between chunks.
 - M-47 — R-4 full: LayerNorm+GELU vs RMSNorm+SwiGLU at 2,000 steps, 5 seeds on GPU (needs charging).
 - Promote a validated experiment from its experimental branch to `main` only after its acceptance verdict and regression tests pass.
 

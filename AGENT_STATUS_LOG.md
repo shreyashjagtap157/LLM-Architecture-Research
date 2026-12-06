@@ -122,11 +122,14 @@
    `rope`: val_loss=2.1041, params=1,792,896, decode=45.8 tok/s
    RoPE wins by 0.316 val_loss with 49,152 fewer params. Recorded in
    experiment ledger (rows lab-real-posenc-learned-001, lab-real-posenc-rope-001).
-   Full 2,000-step run needs GPU when charging via
-   `run_real_corpus_posenc_comparison.py --arms learned,rope --steps 2000
-   --seeds 7,8,9,10,11`.
-2. **Record R-3 results** in status log + experiment ledger — DONE (13 chained rows).
+   **R-3 full at 2,000 steps on GPU** — IN PROGRESS (PID 2596, background):
+   `--arms learned,rope --steps 2000 --chunk-steps 500 --seeds 7,8,9,10,11`
+   Chunked training: 4 chunks of 500 steps each, resuming from checkpoint
+   between chunks. GPU cooling between chunks handled naturally by chunk
+   boundaries (~1 min per chunk on GPU).
+2. **Record R-3 full results** in status log + experiment ledger — PENDING
+   (waiting for background job to complete).
 3. **Section 12 grade validation:** confirm all TESTED items pass on current
    commit; document PENDING/GAP items (DONE: all SP-1..EN-6 TESTED).
 4. **Update roadmap** after every milestone (Section 20).
-5. **Continue R-5+** from research queue (next queued experiment after R-3).
+5. **Continue R-4+** from research queue after R-3 completes.
