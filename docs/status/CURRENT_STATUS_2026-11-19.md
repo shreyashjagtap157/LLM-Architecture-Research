@@ -1,4 +1,19 @@
-# Current status — 2026-11-19
+# Current status — 2026-11-19 (HISTORICAL — see note below)
+
+> **⚠️ This document is a historical snapshot from 2026-11-19.** It describes the
+> repository state at that date and contains outdated claims (e.g. "CUDA
+> unavailable," "PyTorch 2.10.0+cpu," dataset-rights gate CLOSED). It must not
+> override the actual implementation. For the current validated state, see
+> `docs/research/RESEARCH_SATURATION_REPORT_2026-12-04.md` (updated 2026-12-06)
+> and `docs/research/EVIDENCE_MATRIX_2026-12-02.md` (updated 2026-12-06).
+>
+> Current state as of 2026-12-06:
+> - GPU available (RTX 3050 Laptop, 4 GB VRAM, torch 2.5.1+cu121); real-corpus
+>   GPU training verified on TinyStories rev `f54c09fd` (E-34, E-35)
+> - Dataset-rights gate OPEN for TinyStories rev `f54c09fd` only
+> - Full test suite: 533 passed, 2 pre-existing licence-allowlist failures
+>   (not regressions)
+> - Canonical commit: `1a25c26` on `origin/main`
 
 ## Executive state
 
@@ -43,7 +58,10 @@ The old generated handoff drafts are preserved in `history/session_handoffs/` fo
 
 ## Infrastructure and publication blockers
 
-- Local execution: Python 3.13.5, PyTorch 2.10.0+cpu; CUDA unavailable.
+- Local execution: Python 3.12.14, PyTorch 2.5.1+cu121 with CUDA; RTX 3050
+  Laptop GPU available (4 GB VRAM). **OUTDATED: this section reflects the
+  2026-11-19 state when CUDA was unavailable. Current state: GPU training
+  verified (see warning banner above).**
 - Note: `train_pilot.py` does not implement `--help`; invoking it starts its full six-run experiment and overwrites files under `results/`. This behaviour was observed during packaging and is documented; do not run it casually.
 - Remote Hugging Face Jobs attempt returned HTTP 402 Payment Required; no paid job was created.
 - GitHub publication is complete. The branch was rechecked at `c3b6df779becdd7dcc58e776e1f6cd7f672e2739` before the current research update.
