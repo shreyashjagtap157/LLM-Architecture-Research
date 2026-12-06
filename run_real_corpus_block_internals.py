@@ -172,11 +172,42 @@ def main(argv: list[str] | None = None) -> int:
         print(f"\n=== {arm} (norm={norm_type}, mlp={mlp_type}, "
               f"vocab {len(corpus.vocab)}) ===")
         if chunk_steps:
+            # --- auto-detect completed chunks from a previous interrupted run ---
+            arm_dir = out_dir / arm
+            arm_dir.mkdir(parents=True, exist_ok=True)
+            completed_chunks = []
+            for d in arm_dir.iterdir():
+                if d.is_dir() and d.name.startswith("chunk_"):
+                    parts = d.name.split("_")
+                    try:
+                        start_s = int(parts[1])
+                        end_s = int(parts[2])
+                        ckpt = d / f"seed_{seeds[0]}.json.ckpt"
+                        if ckpt.exists():
+                            completed_chunks.append((start_s, end_s, str(d)))
+                    except (ValueError, IndexError):
+                        continue
+            completed_chunks.sort()
+            completed_set = set()
+            for start_s, end_s, d in completed_chunks:
+                for s in seeds:
+                    if not (d / f"seed_{s}.json.ckpt").exists():
+                        completed_set.discard((start_s, end_s))
+                        break
+                else:
+                    completed_set.add((start_s, end_s))
+
             current_steps = 0
             resume_from = None
             result = None
             while current_steps < total_steps:
                 next_steps = min(current_steps + chunk_steps, total_steps)
+                if (current_steps, next_steps) in completed_set:
+                    print(f"\n--- {arm} chunk {current_steps} -> {next_steps} "
+                          f"(SKIP: already completed) ---")
+                    resume_from = str(out_dir / arm / f"chunk_{current_steps}_{next_steps}")
+                    current_steps = next_steps
+                    continue
                 print(f"\n--- {arm} chunk {current_steps} -> {next_steps} ---")
                 result = run_experiment(
                     _config(norm_type, mlp_type, len(corpus.vocab), device, next_steps),
