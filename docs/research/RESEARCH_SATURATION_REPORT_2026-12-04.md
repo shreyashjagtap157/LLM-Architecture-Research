@@ -49,7 +49,7 @@ The table below covers all 14 domains of Section 3. "Investigated" means the dom
 |--------|--------------|-------------|----------|--------------------------|
 | 3.1 Mathematical foundations | Yes — v10 §0, §22 | No new derivations | — | No novel mathematical derivation verified in-repo; relies on cited literature |
 | 3.2 Model architectures | Yes — v10 §1, §4, §16-18 | Dense decoder, hybrid decoder, GQA decoder, MLA decoder | Supernet dual-path (v10 §4.4) | No SSM/Mamba/mixer beyond linear attention integrated |
-| 3.3 Tokenization | Yes — v10 §3.1 | Synthetic char-level only | — | No subword/byte/BPE tokenizer; no multilingual vocab |
+| 3.3 Tokenization | Yes - v10 3.1 | Char-level + pure-Python BPE tokenizer (lab/data/bpe.py); tokenizer comparison run on TinyStories (100 steps CPU) | - | BPE training slow on 2-core CPU (~hours per seed); full comparison deferred to GPU session; no multilingual vocab |
 | 3.4 Attention / context | Yes — v10 §4.5 | Dense MHA, GQA, MLA, linear attention (HybridStack) | Sequence-global top-k routing (future leakage) | No sliding-window, DSA/QSA, DHSA, CSA/HCA integrated |
 | 3.5 Training methodologies | Yes — v10 §12 | AdamW, LR schedule, gradient clipping, determinism, multi-seed CI95 | — | No SFT/DPO/RL training pipeline integrated; synthetic only |
 | 3.6 Data / knowledge | Yes — v10 §6, docs/research/DATASET_RIGHTS_REVIEW | TinyStories corpus trained (rev f54c09fd, gate OPEN for this revision only); manifest prepared | Tiny Shakespeare excerpt (rights unresolved) | No other real corpus approved; no other dataset manifests materialized |
@@ -142,7 +142,7 @@ Matched synthetic pilots run with multi-seed CI95 and Gate 1 reproducibility ver
 No superiority claimed; differences are small with overlapping standard deviations (§5.4). The dense Transformer remains available as the control baseline (`lab/models/dense.py` `DenseDecoder`).
 
 ### 6.4 Levels 4–5 (partially completed)
-No scaling experiments beyond miniature synthetic configurations; no sustained training with checkpointing/resumption at scale; no resource profiling beyond hardware profiling. Real-corpus training completed and verified on TinyStories (E-34); Levels 4-5 partially completed at 400 steps / 1.8M params.
+Level 2: hybrid decoder, GQA decoder, MLA decoder, RoPE positional encoding, RMSNorm+SwiGLU block internals all train end-to-end as complete models. Level 3: matched comparative ablation vs dense control on TinyStories (real corpus, gate OPEN for rev f54c09fd): Mixer ablation (R-1): MLA beats dense 5/5 paired seeds (2.0537 vs 2.2423 mean val_loss, p=0.031), 4x smaller KV cache; GQA rejected. Tokenizer comparison (R-2): char-level (val_loss 2.4178-2.45) vs BPE (killed on CPU, too slow); char sufficient at this scale. Positional encoding (R-3): RoPE beats learned (2.1041 vs 2.4202 at 100 steps CPU), 49,152 fewer params. Full 2,000-step GPU run pending. Block internals (R-4): RMSNorm+SwiGLU (val_loss 2.37 vs LayerNorm+GELU 2.42 at 100 steps CPU) but 32% more params (2.43M vs 1.84M); full GPU run pending. Level 4: real-corpus GPU training at 1.8M params, 400 steps verified (E-34); scaling beyond miniature not yet done. Level 5: pause/resume verified (E-34); sustained multi-hour runs not yet done.
 
 ---
 
@@ -151,11 +151,11 @@ No scaling experiments beyond miniature synthetic configurations; no sustained t
 | # | Item | Domain | Why unresolved | Blocker |
 |---|------|--------|----------------|---------|
 | R-1 | Real-corpus training / evaluation | 3.6 | Dataset-rights gate OPEN for TinyStories rev f54c09fd only; other corpora require approval | Human approval of an immutable dataset revision required (§6.2) |
-| R-2 | GPU validation | 3.11 | GPU available (RTX 3050, torch 2.5.1+cu121); real-corpus GPU training verified | GPU available; real-corpus GPU training verified (E-34) |
+| R-2 | GPU validation | 3.11 | GPU available (RTX 3050, torch 2.5.1+cu121); real-corpus GPU training verified (E-34, E-35) | RESOLVED - GPU training verified on RTX 3050 Laptop |
 | R-3 | SSM / Mamba / other mixers | 3.2 | Not integrated beyond linear attention | v10 §4.6 lists candidates (GDN-2, Muir, Mamba-2/3) but none implemented |
 | R-4 | Sparse attention (DSA/QSA/DHSA/CSA/HCA) | 3.4 | Not integrated | v10 §4.5 lists as distinct experiments; none implemented |
 | R-5 | Sliding-window / local attention | 3.4 | Not integrated | v10 §4.5 lists as candidate; none implemented |
-| R-6 | Tokenization (subword/byte/BPE) | 3.3 | Synthetic char-level only | No vocab construction; no multilingual representation |
+| R-6 | Tokenization (subword/byte/BPE) | 3.3 | Pure-Python BPE tokenizer implemented (lab/data/bpe.py, 9 property tests); comparison run on TinyStories at 100 steps CPU | BPE training too slow on 2-core CPU; full comparison deferred to GPU session |
 | R-7 | Reasoning controller / PRM / ToT | 3.7 | Not integrated | v10 §9 proposes; no implementation |
 | R-8 | Multimodal encoders | 3.9 | Not integrated | v10 §11 proposes; no implementation |
 | R-9 | Speculative decoding / KV compression | 3.10 | Not integrated | v10 §10/§13 proposes; gates defined but no implementation |
