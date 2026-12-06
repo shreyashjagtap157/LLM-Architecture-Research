@@ -1,0 +1,108 @@
+name: GPU Training (manual dispatch)
+
+# Section 7.2: GPU training runs are manually triggered via workflow_dispatch;
+# expensive training is never launched automatically on push/pull_request.
+# Before enabling on a GPU runner, establish:
+#   - hardware budget (VRAM, host RAM, CPU cores, temperature cap)
+#   - run duration limit
+#   - accelerator configuration
+# This workflow targets a self-hosted GPU runner; GitHub-hosted runners
+# do not provide GPUs, so it will skip training on hosted runners.
+
+on:
+  workflow_dispatch:
+    inputs:
+      experiment:
+        description: "Experiment script to run"
+        required: true
+        default: "run_real_corpus_tinystories.py"
+      steps:
+        description: "Max training steps"
+        required: false
+        default: "400"
+      seeds:
+        description: "Comma-separated seeds"
+        required: false
+        default: "7,8"
+
+permissions:
+  contents: write
+
+jobs:
+  gpu-check:
+    name: Check GPU runner availability
+    runs-on: [self-hosted, GPU]  # adjust labels to match your GPU runner
+    timeout-minutes: 10
+    outputs:
+      has_gpu: ${{ steps.check.outputs.has_gpu }}
+    steps:
+      - name: Check for NVIDIA GPU
+        id: check
+        shell: bash
+        run: |
+          if command -v nvidia-smi >/dev/null 2>&1; then
+            echo "has_gpu=true" >> $GITHUB_OUTPUT
+            nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
+          else
+            echo "has_gpu=false" >> $GITHUB_OUTPUT
+            echo "No NVIDIA GPU found; skipping GPU training"
+          fi
+
+  train:
+    name: Run GPU training experiment
+    needs: gpu-check
+    if: needs.gpu-check.outputs.has_gpu == 'true'
+    runs-on: [self-hosted, GPU]
+    timeout-minutes: 120  # Section 7.2: explicit run duration limit
+    env:
+      # Section 14: resource-aware implementation — explicit hardware budget
+      LAB_REQUIRE_GPU: "1"
+      LAB_FORCE_CPU: ""
+      OMP_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+      NUMEXPR_NUM_THREADS: "2"
+      LAB_MAX_TORCH_THREADS: "2"
+      LAB_MAX_INTEROP_THREADS: "1"
+      LAB_MAX_CPU_CORES: "2"
+      LAB_GPU_MEMORY_FRACTION: "0.75"  # Section 14: GPU memory budget
+      LAB_MAX_HOST_RAM_GB: "6.0"
+      LAB_MAX_TORCH_THREADS: "2"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Verify GPU before training
+        run: |
+          python -c "import torch; assert torch.cuda.is_available(), 'CUDA required'; print(f'GPU: {torch.cuda.get_device_name(0)}'); print(f'VRAM: {torch.cuda.get_device_properties(0).total_memory / 1024**2:.0f} MB')"
+      - name: Run training experiment
+        run: |
+          python ${{ github.event.inputs.experiment }} \
+            --steps ${{ github.event.inputs.steps }} \
+            --seeds ${{ github.event.inputs.seeds }}
+      - name: Upload training artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: gpu-training-${{ github.run_id }}
+          path: runs/
+          retention-days: 7
+
+  train-cpu-fallback:
+    name: CPU fallback (when no GPU runner available)
+    needs: gpu-check
+    if: needs.gpu-check.outputs.has_gpu == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Report no GPU available
+        run: |
+          echo "No GPU runner available; GPU training skipped."
+          echo "To run GPU training: self-host a GPU runner with labels [self-hosted, GPU]"
+          echo "and trigger this workflow via workflow_dispatch."
