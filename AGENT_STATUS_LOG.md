@@ -115,9 +115,11 @@
    **`rope` arm COMPLETE:** val_loss=1.3701 (params 1,792,896, decode 45.8 tok/s), 5 seeds complete. Recorded in experiment ledger as `lab-real-posenc-rope-gpu-001` (verdict: rejected).
    **Rope LOSES at 2,000 steps** — learned val_loss=1.2089 vs rope val_loss=1.3701 (delta −0.1628, rope worse).
    Verdict: RoPE REJECTED at 2000 steps; learned position encoding wins. This REVERSES the CPU-level 100-seed result (rope 2.1041 vs learned 2.4202 where rope won).
-2. **R-4 block internals (LayerNorm/GELU vs RMSNorm+SwiGLU at 2000 steps GPU)** — IN PROGRESS (PID 6820):
+2. **R-4 block internals (LayerNorm/GELU vs RMSNorm+SwiGLU at 2000 steps GPU)** — IN PROGRESS (PID 13524):
    `run_real_corpus_block_internals.py --arms layer+gelu,rms+swiglu --steps 2000 --chunk-steps 250 --seeds 7,8,9,10,11 --out runs/real-corpus-block-internals-gpu-chunked`.
-   Fixed `lab/train/run.py` bug: `checkpoint_path = Path(...) or f"{output}.ckpt"` → `output.with_suffix(".ckpt")` because `output` is already a Path object — `f"{output}.ckpt"` appended `.ckpt` to the path string making `.../seed_7.json.ckpt` which fails because `seed_7.json` is a FILE not a directory. Also fixed `lab/experiment.py` resume path to use `.ckpt` not `.json.ckpt`, and fixed both comparison scripts' `completed_set` check to look for `seed_{s}.ckpt` instead of `seed_{s}.json.ckpt`.
+   **layer+gelu arm COMPLETE:** val_loss=1.2089 (params 1,842,048, decode 68.2 tok/s), all 8 chunks (0→2000), 5 seeds each.
+   **rms+swiglu arm IN PROGRESS:** chunks 0→250 and 250→500 complete, chunk 500→750 running.
+   Fixed checkpoint save: `torch.save()` writes to `.tmp` then atomically renames to `.ckpt`, fixing Windows file-lock errors on final checkpoint save. Also fixed `lab/experiment.py` resume path, `completed_set` ckpt extension, and `result=None` when all chunks skipped.
 3. **R-1c mixer ablation (dense vs MLA at 2000 steps GPU)** — PENDING.
 4. **Section 12 grade validation:** confirm all TESTED items pass on current commit (DONE: all SP-1..EN-6 TESTED).
 5. **Update roadmap** after every milestone (Section 20).
