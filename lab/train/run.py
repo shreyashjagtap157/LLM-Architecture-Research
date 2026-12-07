@@ -219,6 +219,7 @@ def train_run(
 
         def save_checkpoint(step: int) -> None:
             ckpt_path.parent.mkdir(parents=True, exist_ok=True)
+            tmp_path = ckpt_path.with_name(ckpt_path.name + ".tmp")
             torch.save(
                 {
                     "step": step,
@@ -229,8 +230,9 @@ def train_run(
                     "seed": int(seed),
                     "config_sha256": config.sha256(),
                 },
-                ckpt_path,
+                tmp_path,
             )
+            tmp_path.replace(ckpt_path)
             record_event(
                 telemetry,
                 "lab.train.checkpoint",

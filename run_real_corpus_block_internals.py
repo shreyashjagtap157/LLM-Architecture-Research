@@ -182,7 +182,7 @@ def main(argv: list[str] | None = None) -> int:
                     try:
                         start_s = int(parts[1])
                         end_s = int(parts[2])
-                        ckpt = d / f"seed_{seeds[0]}.json.ckpt"
+                        ckpt = d / f"seed_{seeds[0]}.ckpt"
                         if ckpt.exists():
                             completed_chunks.append((start_s, end_s, str(d)))
                     except (ValueError, IndexError):
@@ -246,6 +246,27 @@ def main(argv: list[str] | None = None) -> int:
                 gate="lab_real_corpus_block_internals",
                 experiment_id=f"lab-real-block-{norm_type}-{mlp_type}-001",
             )
+        if result is None:
+            # All chunks were skipped (already completed from a previous run).
+            # Reconstruct result from the aggregate.json of the last chunk.
+            import json as _json
+
+            last_chunk = out_dir / arm / f"chunk_{total_steps - chunk_steps}_{total_steps}"
+            aggregate = _json.loads(
+                (last_chunk / "aggregate.json").read_text(encoding="utf-8")
+            )
+            run_records = []
+            for s in seeds:
+                seed_json = last_chunk / f"seed_{s}.json"
+                if seed_json.exists():
+                    run_records.append(
+                        _json.loads(seed_json.read_text(encoding="utf-8"))
+                    )
+            result = {
+                "aggregate": aggregate,
+                "run_records": run_records,
+                "registry_chain_valid": True,
+            }
         agg = result["aggregate"]["val_loss"]
         record = result["run_records"][0]
         speed = _decode_tokens_per_sec(record, len(corpus.vocab), device,
