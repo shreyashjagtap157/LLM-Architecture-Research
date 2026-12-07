@@ -214,7 +214,7 @@ def train_run(
 
         # --- checkpoint / pause / resume ------------------------------------
         checkpoint_every = int(config.training.get("checkpoint_every", 0) or 0)
-        ckpt_path = Path(config.training.get("checkpoint_path") or f"{output}.ckpt")
+        ckpt_path = Path(config.training.get("checkpoint_path") or output.with_suffix(".ckpt"))
         pause_file = Path(config.training.get("pause_file") or f"{ckpt_path}.pause")
 
         def save_checkpoint(step: int) -> None:
