@@ -192,7 +192,7 @@ def main(argv: list[str] | None = None) -> int:
             for start_s, end_s, d in completed_chunks:
                 d = Path(d)
                 for s in seeds:
-                    if not (d / f"seed_{s}.json.ckpt").exists():
+                    if not (d / f"seed_{s}.ckpt").exists():
                         completed_set.discard((start_s, end_s))
                         break
                 else:
@@ -227,7 +227,8 @@ def main(argv: list[str] | None = None) -> int:
                     gate="lab_real_corpus_block_internals",
                     experiment_id=f"lab-real-block-{norm_type}-{mlp_type}-{current_steps}-{next_steps}",
                 )
-                resume_from = str(out_dir / arm / f"chunk_{current_steps}_{next_steps}")
+                if current_steps > 0:
+                    resume_from = str(out_dir / arm / f"chunk_{current_steps}_{next_steps}")
                 current_steps = next_steps
         else:
             result = run_experiment(

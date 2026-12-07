@@ -137,7 +137,7 @@ def run_experiment(
             # Build a config with resume_from set if resuming from a checkpoint.
             run_config = config
             if resume_from is not None:
-                resume_path = Path(resume_from) / f"seed_{seed}.json.ckpt"
+                resume_path = Path(resume_from) / f"seed_{seed}.ckpt"
                 run_config = LabConfig(
                     version=config.version,
                     name=config.name,

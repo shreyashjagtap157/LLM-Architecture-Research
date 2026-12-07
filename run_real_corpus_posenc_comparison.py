@@ -189,7 +189,7 @@ def main(argv: list[str] | None = None) -> int:
             for start_s, end_s, d in completed_chunks:
                 d = Path(d)
                 for s in seeds:
-                    if not (d / f"seed_{s}.json.ckpt").exists():
+                    if not (d / f"seed_{s}.ckpt").exists():
                         completed_set.discard((start_s, end_s))
                         break
                 else:
@@ -203,7 +203,8 @@ def main(argv: list[str] | None = None) -> int:
                 if (current_steps, next_steps) in completed_set:
                     print(f"\n--- {pos_enc} chunk {current_steps} -> {next_steps} "
                           f"(SKIP: already completed) ---")
-                    resume_from = str(out_dir / pos_enc / f"chunk_{current_steps}_{next_steps}")
+                    if current_steps > 0:
+                        resume_from = str(out_dir / pos_enc / f"chunk_{current_steps}_{next_steps}")
                     current_steps = next_steps
                     continue
                 print(f"\n--- {pos_enc} chunk {current_steps} -> {next_steps} ---")
