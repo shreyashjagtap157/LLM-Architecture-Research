@@ -115,11 +115,13 @@
    **`rope` arm COMPLETE:** val_loss=1.3701 (params 1,792,896, decode 45.8 tok/s), 5 seeds complete. Recorded in experiment ledger as `lab-real-posenc-rope-gpu-001` (verdict: rejected).
    **Rope LOSES at 2,000 steps** — learned val_loss=1.2089 vs rope val_loss=1.3701 (delta −0.1628, rope worse).
    Verdict: RoPE REJECTED at 2000 steps; learned position encoding wins. This REVERSES the CPU-level 100-seed result (rope 2.1041 vs learned 2.4202 where rope won).
-2. **R-4 block internals (LayerNorm/GELU vs RMSNorm+SwiGLU at 2000 steps GPU)** — IN PROGRESS (PID 6060):
+2. **R-4 block internals (LayerNorm/GELU vs RMSNorm+SwiGLU at 2000 steps GPU)** — IN PROGRESS (PID 2032):
    `run_real_corpus_block_internals.py --arms rms+swiglu --steps 2000 --chunk-steps 250 --seeds 7,8,9,10,11 --out runs/real-corpus-block-internals-gpu-chunked`.
    **layer+gelu arm COMPLETE:** val_loss=1.2089 (params 1,842,048, decode 68.2 tok/s), all 8 chunks (0→2000), 5 seeds each.
    **rms+swiglu arm IN PROGRESS:** chunks 0→250, 250→500, 500→750 complete (val_loss≈2.0203), chunk 750→1000 running.
    Fixed checkpoint save: `torch.save()` writes to `.tmp` then atomically renames to `.ckpt`, fixing Windows file-lock errors on final checkpoint save.
-3. **R-1c mixer ablation (dense vs MLA at 2000 steps GPU)** — PENDING.
+3. **R-1c mixer ablation (dense vs MLA at 2000 steps GPU)** — IN PROGRESS (PID 4384):
+    `run_real_corpus_mixer_ablation.py --steps 2000 --seeds 7,8,9,10,11 --out runs/real-corpus-mixer-ablation-gpu`.
+    Running dense arm (GQA arm pending). No checkpoint files yet (normal during first few minutes).
 4. **Section 12 grade validation:** confirm all TESTED items pass on current commit (DONE: all SP-1..EN-6 TESTED).
 5. **Update roadmap** after every milestone (Section 20).
